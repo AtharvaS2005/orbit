@@ -9,12 +9,16 @@ import { activityKey } from "./db/types";
 import { seedDemo } from "./db/seed";
 import { useWorkspace, type Workspace } from "./lib/workspace";
 import ActivityDetail from "./views/ActivityDetail";
+import Overview from "./views/Overview";
 import ProjectDetail from "./views/ProjectDetail";
 import Projects from "./views/Projects";
+import Timeline from "./views/Timeline";
 import WorkLog from "./views/WorkLog";
 
 const NAV = [
+  { to: "/", label: "Overview", icon: "◉" },
   { to: "/projects", label: "Projects", icon: "▤" },
+  { to: "/timeline", label: "Timeline", icon: "▬" },
   { to: "/log", label: "Work log", icon: "≡" },
 ];
 
@@ -143,7 +147,8 @@ function Shell() {
         </header>
         <div className="content">
           <Routes>
-            <Route path="/" element={<Navigate to="/projects" replace />} />
+            <Route path="/" element={<Overview />} />
+            <Route path="/timeline" element={<Timeline />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/activities/:id" element={<ActivityDetail />} />
@@ -171,7 +176,7 @@ function Crumbs({ ws, path }: { ws?: Workspace; path: string }) {
       parts.push({ label: <><span className="mono">{activityKey(a)}</span> {a.name}</> });
     }
   } else {
-    const n = NAV.find((x) => x.to === `/${section}`);
+    const n = NAV.find((x) => x.to === `/${section ?? ""}`);
     parts.push({ label: n?.label ?? "Overview" });
   }
   return (
