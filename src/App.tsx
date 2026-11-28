@@ -11,10 +11,12 @@ import { activityKey } from "./db/types";
 import { seedDemo } from "./db/seed";
 import { useWorkspace, type Workspace } from "./lib/workspace";
 import ActivityDetail from "./views/ActivityDetail";
+import GitHub from "./views/GitHub";
 import Graph from "./views/Graph";
 import Overview from "./views/Overview";
 import ProjectDetail from "./views/ProjectDetail";
 import Projects from "./views/Projects";
+import Settings from "./views/Settings";
 import Timeline from "./views/Timeline";
 import WorkLog from "./views/WorkLog";
 
@@ -24,6 +26,8 @@ const NAV = [
   { to: "/timeline", label: "Timeline", icon: "▬" },
   { to: "/graph", label: "Graph", icon: "⬡" },
   { to: "/log", label: "Work log", icon: "≡" },
+  { to: "/github", label: "GitHub", icon: "⎇" },
+  { to: "/settings", label: "Settings", icon: "⚙" },
 ];
 
 export default function App() {
@@ -173,6 +177,8 @@ function Shell() {
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/activities/:id" element={<ActivityDetail />} />
             <Route path="/log" element={<WorkLog />} />
+            <Route path="/github" element={<GitHub />} />
+            <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </ErrorBoundary>
