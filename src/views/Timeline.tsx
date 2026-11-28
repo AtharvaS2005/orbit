@@ -7,7 +7,7 @@ import { addWeeks, diffDays, fmtShort, isoWeekNumber, today, weekStart, weeksBet
 import { HEALTH_COLOR, HEALTH_LABEL, fmtHours } from "../lib/metrics";
 import { useWorkspace } from "../lib/workspace";
 
-const ROW = 34;
+const ROW = 40;
 const HEAD = 44;
 const LABEL_W = 280;
 
@@ -158,7 +158,7 @@ export default function Timeline() {
                     flex: "none",
                     borderLeft: "1px solid var(--border)",
                     padding: "6px 6px",
-                    fontSize: 11,
+                    fontSize: 12.5,
                     color: w === weekStart(t) ? "var(--accent)" : "var(--text-faint)",
                     overflow: "hidden",
                     whiteSpace: "nowrap",
@@ -178,12 +178,12 @@ export default function Timeline() {
                   y={0}
                   width={colW}
                   height={height}
-                  fill={w === weekStart(t) ? "rgba(59,130,246,0.06)" : "transparent"}
-                  stroke="#1b212c"
+                  fill={w === weekStart(t) ? "var(--accent-faint)" : "transparent"}
+                  stroke="var(--grid-line)"
                 />
               ))}
               {rows.map((r, i) =>
-                r.kind === "project" ? <rect key={`pb${r.id}`} x={0} y={i * ROW} width={width} height={ROW} fill="rgba(17,21,28,0.7)" /> : null,
+                r.kind === "project" ? <rect key={`pb${r.id}`} x={0} y={i * ROW} width={width} height={ROW} fill="var(--band)" /> : null,
               )}
               {showDeps &&
                 ws.dependencies.map((d) => {
@@ -203,7 +203,7 @@ export default function Timeline() {
                       key={`${d.from_id}-${d.to_id}`}
                       d={`M${x1},${y1} H${mid} V${y2} H${x2}`}
                       fill="none"
-                      stroke={late ? "#ef4444" : "#475569"}
+                      stroke={late ? "var(--bad)" : "var(--line)"}
                       strokeDasharray={late ? "3 3" : undefined}
                       markerEnd="url(#arrow)"
                     />
@@ -211,10 +211,10 @@ export default function Timeline() {
                 })}
               <defs>
                 <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M0,0 L8,4 L0,8 z" fill="#64748b" />
+                  <path d="M0,0 L8,4 L0,8 z" fill="var(--idle)" />
                 </marker>
               </defs>
-              {todayX >= 0 && todayX <= width && <line x1={todayX} x2={todayX} y1={0} y2={height} stroke="#f59e0b" strokeWidth={1.5} />}
+              {todayX >= 0 && todayX <= width && <line x1={todayX} x2={todayX} y1={0} y2={height} stroke="var(--warn)" strokeWidth={1.5} />}
             </svg>
 
             {/* Bars (HTML for pointer handling + text) */}
@@ -258,7 +258,7 @@ export default function Timeline() {
                       background: HEALTH_COLOR[m.health],
                     }}
                   />
-                  <div style={{ position: "relative", fontSize: 11, padding: "1px 8px", whiteSpace: "nowrap", lineHeight: `${ROW - 16}px` }}>
+                  <div style={{ position: "relative", fontSize: 12.5, padding: "1px 8px", whiteSpace: "nowrap", lineHeight: `${ROW - 16}px` }}>
                     {progress}% · {a.name}
                   </div>
                 </div>

@@ -62,7 +62,7 @@ export function AllocationGrid({
                 style={{ minWidth: 72, color: w === cur ? "var(--accent)" : undefined }}
               >
                 W{isoWeekNumber(w)}
-                <div style={{ fontSize: 10, textTransform: "none", letterSpacing: 0 }}>{fmtShort(w)}</div>
+                <div style={{ fontSize: 12, textTransform: "none", letterSpacing: 0 }}>{fmtShort(w)}</div>
               </th>
             ))}
             <th className="num">Total</th>
@@ -116,7 +116,7 @@ export function AllocationGrid({
           </tr>
         </tbody>
       </table>
-      <div className="faint" style={{ padding: "8px 12px", fontSize: 12 }}>
+      <div className="faint" style={{ padding: "8px 12px", fontSize: 13.5 }}>
         Top number = planned hours (click to edit) · bottom = logged hours · weekly load turns amber over 30h and red over 40h.
       </div>
     </div>
@@ -141,7 +141,7 @@ function Cell(props: {
   const [draft, setDraft] = useState<string | null>(null);
   const tone = !isPast && !isCurrent ? undefined : actual >= planned * 0.9 ? "var(--ok)" : actual >= planned * 0.7 ? "var(--warn)" : "var(--bad)";
   const style = {
-    background: isCurrent ? "rgba(59,130,246,0.07)" : inWindow ? undefined : "repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,255,255,0.02) 6px 12px)",
+    background: isCurrent ? "var(--accent-faint)" : inWindow ? undefined : "repeating-linear-gradient(135deg, transparent 0 6px, var(--hover-veil) 6px 12px)",
   };
   if (!inWindow && !planned && !actual) return <td style={style} />;
 
@@ -181,7 +181,7 @@ function Cell(props: {
           outline: "none",
         }}
       />
-      <div className="mono" style={{ fontSize: 11, color: actual || isPast ? tone : "var(--text-faint)", paddingRight: 5 }}>
+      <div className="mono" style={{ fontSize: 12.5, color: actual || isPast ? tone : "var(--text-faint)", paddingRight: 5 }}>
         {actual ? round(actual) : planned && (isPast || isCurrent) ? "0" : ""}
       </div>
     </td>

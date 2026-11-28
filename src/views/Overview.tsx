@@ -83,7 +83,7 @@ export default function Overview() {
         </div>
       </div>
 
-      <div className="grid kpis" style={{ marginBottom: 12 }}>
+      <div className="grid kpis" style={{ marginBottom: 18 }}>
         <Kpi
           label="This week"
           value={`${fmtHours(stats.loggedWeek)} / ${fmtHours(stats.plannedWeek)}`}
@@ -99,7 +99,7 @@ export default function Overview() {
         />
       </div>
 
-      <div className="grid two" style={{ marginBottom: 12 }}>
+      <div className="grid two" style={{ marginBottom: 18 }}>
         <div className="panel">
           <div className="panel-head">
             <h3>Planned vs logged · 12 weeks</h3>
@@ -108,14 +108,14 @@ export default function Overview() {
             <ResponsiveContainer>
               <ComposedChart data={stats.series}>
                 <CartesianGrid stroke={CHART_THEME.grid} vertical={false} />
-                <XAxis dataKey="week" stroke={CHART_THEME.axis} fontSize={11} />
-                <YAxis yAxisId="h" stroke={CHART_THEME.axis} fontSize={11} width={30} />
-                <YAxis yAxisId="p" orientation="right" stroke={CHART_THEME.axis} fontSize={11} width={36} unit="%" />
-                <Tooltip contentStyle={CHART_THEME.tooltip} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <XAxis dataKey="week" stroke={CHART_THEME.axis} fontSize={12} />
+                <YAxis yAxisId="h" stroke={CHART_THEME.axis} fontSize={12} width={30} />
+                <YAxis yAxisId="p" orientation="right" stroke={CHART_THEME.axis} fontSize={12} width={36} unit="%" />
+                <Tooltip contentStyle={CHART_THEME.tooltip} cursor={{ fill: "var(--hover-veil)" }} />
+                <Legend wrapperStyle={{ fontSize: 13.5 }} />
                 <Bar yAxisId="h" dataKey="planned" name="Planned h" fill={CHART_THEME.planned} radius={[3, 3, 0, 0]} />
                 <Bar yAxisId="h" dataKey="actual" name="Logged h" fill={CHART_THEME.actual} radius={[3, 3, 0, 0]} />
-                <Line yAxisId="p" dataKey="pace" name="Pace %" stroke="#f59e0b" dot={{ r: 2 }} connectNulls />
+                <Line yAxisId="p" dataKey="pace" name="Pace %" stroke="var(--warn)" dot={{ r: 2 }} connectNulls />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -154,7 +154,7 @@ export default function Overview() {
         </div>
       </div>
 
-      <div className="grid two" style={{ marginBottom: 12 }}>
+      <div className="grid two" style={{ marginBottom: 18 }}>
         <div className="panel">
           <div className="panel-head">
             <h3>This week’s plan</h3>
@@ -224,7 +224,7 @@ export default function Overview() {
                       </span>
                     </div>
                     <ProgressBar value={r.progress} color={p.color} />
-                    <div className="faint mono" style={{ fontSize: 11, marginTop: 3 }}>
+                    <div className="faint mono" style={{ fontSize: 12.5, marginTop: 3 }}>
                       {r.progress}% · pace {fmtPct(r.pace)} · {fmtSigned(r.variance)}
                     </div>
                   </Link>

@@ -24,13 +24,13 @@ export const HEALTH_CLASS: Record<Health, string> = {
 };
 
 export const HEALTH_COLOR: Record<Health, string> = {
-  ahead: "#3b82f6",
-  "on-track": "#22c55e",
-  "at-risk": "#f59e0b",
-  behind: "#ef4444",
-  blocked: "#ef4444",
-  done: "#22c55e",
-  "not-started": "#64748b",
+  ahead: "var(--accent)",
+  "on-track": "var(--ok)",
+  "at-risk": "var(--warn)",
+  behind: "var(--bad)",
+  blocked: "var(--bad)",
+  done: "var(--ok)",
+  "not-started": "var(--idle)",
 };
 
 export interface ActivityMetrics {

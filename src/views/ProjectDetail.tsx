@@ -52,7 +52,7 @@ export default function ProjectDetail() {
         </div>
       </div>
 
-      <div className="grid kpis" style={{ marginBottom: 14 }}>
+      <div className="grid kpis" style={{ marginBottom: 18 }}>
         <Kpi label="Progress" value={`${r.progress}%`} sub={<ProgressBar value={r.progress} color={p.color} />} />
         <Kpi label="Planned to date" value={fmtHours(r.plannedToDate)} sub={`of ${fmtHours(r.plannedTotal)} total plan`} />
         <Kpi label="Logged" value={fmtHours(r.actualToDate)} sub={`pace ${fmtPct(r.pace)}`} />

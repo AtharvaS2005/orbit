@@ -115,13 +115,13 @@ export default function GitHub() {
       </div>
 
       {err && (
-        <div className="panel" style={{ borderColor: "var(--bad)", padding: 12, marginBottom: 12, color: "var(--bad)" }}>
+        <div className="panel" style={{ borderColor: "var(--bad)", padding: 12, marginBottom: 18, color: "var(--bad)" }}>
           {err}
         </div>
       )}
 
       {!hasToken && (
-        <div className="panel" style={{ marginBottom: 12 }}>
+        <div className="panel" style={{ marginBottom: 18 }}>
           <div className="panel-head">
             <h3>Connect GitHub</h3>
           </div>
@@ -152,7 +152,7 @@ export default function GitHub() {
 
       {stats && summary && (
         <>
-          <div className="grid kpis" style={{ marginBottom: 12 }}>
+          <div className="grid kpis" style={{ marginBottom: 18 }}>
             <Kpi label="Contributions · 12 mo" value={stats.total.toLocaleString()} sub={`${summary.commits} commits · ${summary.pullRequests} PRs · ${summary.reviews} reviews`} />
             <Kpi label="Active days" value={stats.activeDays} sub={`${Math.round(stats.consistency * 100)}% of days`} />
             <Kpi label="Current streak" value={`${stats.currentStreak}d`} sub={`longest ${stats.longestStreak}d`} />
@@ -165,7 +165,7 @@ export default function GitHub() {
             <Kpi label="Per active day" value={stats.perActiveDay.toFixed(1)} sub={stats.busiestDay ? `peak ${stats.busiestDay.count} on ${fmtShort(stats.busiestDay.date)}` : ""} />
           </div>
 
-          <div className="panel" style={{ marginBottom: 12 }}>
+          <div className="panel" style={{ marginBottom: 18 }}>
             <div className="panel-head">
               <h3>Contribution calendar</h3>
               <div className="right faint">{summary.restricted > 0 && `${summary.restricted} private contributions included as counts`}</div>
@@ -175,17 +175,17 @@ export default function GitHub() {
             </div>
           </div>
 
-          <div className="grid halves" style={{ marginBottom: 12 }}>
+          <div className="grid halves" style={{ marginBottom: 18 }}>
             <div className="panel">
               <div className="panel-head">
                 <h3>Consistency level</h3>
-                <div className="right faint" style={{ fontSize: 11 }}>
+                <div className="right faint" style={{ fontSize: 12.5 }}>
                   heuristic, not a global ranking
                 </div>
               </div>
               <div className="panel-body">
                 <div style={{ fontSize: 20, fontWeight: 600 }}>{level!.label}</div>
-                <div className="dim" style={{ marginBottom: 12 }}>
+                <div className="dim" style={{ marginBottom: 18 }}>
                   {level!.desc}
                 </div>
                 <div style={{ display: "flex", gap: 3 }}>
@@ -197,13 +197,13 @@ export default function GitHub() {
                         flex: 1,
                         height: 8,
                         borderRadius: 2,
-                        background: stats.consistency >= b.min ? "#26a641" : "var(--bg)",
+                        background: stats.consistency >= b.min ? "var(--heat-3)" : "var(--bg)",
                         border: "1px solid var(--border)",
                       }}
                     />
                   ))}
                 </div>
-                <div className="faint" style={{ fontSize: 11, marginTop: 10 }}>
+                <div className="faint" style={{ fontSize: 12.5, marginTop: 10 }}>
                   GitHub publishes no worldwide percentile data, and raw commit counts say little about skill. Orbit benchmarks
                   you against your own history: consistency, streaks, PR and review activity, and how much of your logged work
                   shows up as code. For a public leaderboard by country, see committers.top.
@@ -218,10 +218,10 @@ export default function GitHub() {
                 <ResponsiveContainer>
                   <BarChart data={stats.weekday.map((v, i) => ({ day: WEEKDAYS[i], contributions: v }))}>
                     <CartesianGrid stroke={CHART_THEME.grid} vertical={false} />
-                    <XAxis dataKey="day" stroke={CHART_THEME.axis} fontSize={11} />
-                    <YAxis stroke={CHART_THEME.axis} fontSize={11} width={30} />
-                    <Tooltip contentStyle={CHART_THEME.tooltip} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
-                    <Bar dataKey="contributions" fill="#26a641" radius={[3, 3, 0, 0]} />
+                    <XAxis dataKey="day" stroke={CHART_THEME.axis} fontSize={12} />
+                    <YAxis stroke={CHART_THEME.axis} fontSize={12} width={30} />
+                    <Tooltip contentStyle={CHART_THEME.tooltip} cursor={{ fill: "var(--hover-veil)" }} />
+                    <Bar dataKey="contributions" fill="var(--heat-3)" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -235,7 +235,7 @@ export default function GitHub() {
           <div className="panel">
             <div className="panel-head">
               <h3>Recent commits</h3>
-              <div className="right faint" style={{ fontSize: 11 }}>
+              <div className="right faint" style={{ fontSize: 12.5 }}>
                 mention a key like <span className="mono">ORB-3</span> in a commit to auto-link
               </div>
             </div>
@@ -253,7 +253,7 @@ export default function GitHub() {
                       </td>
                       <td>
                         <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 380 }}>{c.message.split("\n")[0]}</div>
-                        <div className="faint mono" style={{ fontSize: 11 }}>
+                        <div className="faint mono" style={{ fontSize: 12.5 }}>
                           {c.repo} · {c.date}
                         </div>
                       </td>
@@ -288,7 +288,7 @@ export default function GitHub() {
                   <span className="mono" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
                     {r.full_name}
                   </span>
-                  <span className="faint" style={{ marginLeft: "auto", fontSize: 11 }}>
+                  <span className="faint" style={{ marginLeft: "auto", fontSize: 12.5 }}>
                     {ws.projects.find((p) => p.id === r.project_id)?.code ?? "—"}
                   </span>
                   <button className="btn ghost sm" onClick={() => removeRepo(r.id)} title="Stop tracking">
@@ -326,7 +326,7 @@ export default function GitHub() {
                     .map((r) => (
                       <div key={r.repo} style={{ display: "flex", gap: 8, alignItems: "center" }}>
                         <span className="mono dim">{r.repo}</span>
-                        <span className="faint" style={{ marginLeft: "auto", fontSize: 11 }}>
+                        <span className="faint" style={{ marginLeft: "auto", fontSize: 12.5 }}>
                           {r.commits} commits
                         </span>
                         <button className="btn sm" onClick={() => addRepo(r.repo, null)}>

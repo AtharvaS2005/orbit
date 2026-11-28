@@ -3,7 +3,7 @@ import { addDays, fmtShort, parseISO, today, weekStart } from "../lib/dates";
 
 const CELL = 12;
 const GAP = 3;
-const LEVELS = ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"];
+const LEVELS = ["var(--heat-0)", "var(--heat-1)", "var(--heat-2)", "var(--heat-3)", "var(--heat-4)"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** 53-week contribution calendar (Mon-first rows). */
@@ -29,7 +29,7 @@ export function Heatmap({ days, overlay }: { days: Contribution[]; overlay?: Map
           return (
             <g key={ci} transform={`translate(${28 + ci * (CELL + GAP)}, 0)`}>
               {showMonth && (
-                <text x={0} y={10} fontSize={10} fill="#66748a">
+                <text x={0} y={10} fontSize={11} fill="var(--text-faint)">
                   {MONTHS[first.getMonth()]}
                 </text>
               )}
@@ -46,7 +46,7 @@ export function Heatmap({ days, overlay }: { days: Contribution[]; overlay?: Map
                     height={CELL}
                     rx={2}
                     fill={LEVELS[level(n)]}
-                    stroke={logged > 0 ? "#3b82f6" : "none"}
+                    stroke={logged > 0 ? "var(--accent)" : "none"}
                     strokeWidth={logged > 0 ? 1.2 : 0}
                   >
                     <title>{`${fmtShort(d)}: ${n} contribution${n === 1 ? "" : "s"}${logged ? ` · ${logged}h logged` : ""}`}</title>
@@ -57,12 +57,12 @@ export function Heatmap({ days, overlay }: { days: Contribution[]; overlay?: Map
           );
         })}
         {["Mon", "", "Wed", "", "Fri", "", ""].map((l, i) => (
-          <text key={i} x={0} y={16 + i * (CELL + GAP) + 10} fontSize={10} fill="#66748a">
+          <text key={i} x={0} y={16 + i * (CELL + GAP) + 10} fontSize={11} fill="var(--text-faint)">
             {l}
           </text>
         ))}
       </svg>
-      <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 11 }} className="faint">
+      <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12.5 }} className="faint">
         Less
         {LEVELS.map((c) => (
           <span key={c} style={{ width: 10, height: 10, borderRadius: 2, background: c, display: "inline-block" }} />
@@ -70,7 +70,7 @@ export function Heatmap({ days, overlay }: { days: Contribution[]; overlay?: Map
         More
         {overlay && (
           <>
-            <span style={{ width: 10, height: 10, borderRadius: 2, border: "1.2px solid #3b82f6", display: "inline-block", marginLeft: 12 }} />
+            <span style={{ width: 10, height: 10, borderRadius: 2, border: "1.2px solid var(--accent)", display: "inline-block", marginLeft: 12 }} />
             day with hours logged in Orbit
           </>
         )}

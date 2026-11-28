@@ -334,7 +334,7 @@ function ActivityDialog({
             />
           </div>
         </div>
-        <div className="faint" style={{ fontSize: 12 }}>
+        <div className="faint" style={{ fontSize: 13.5 }}>
           Weeks snap to Monday: {fmtShort(weekStart(f.start_week))} → {fmtShort(weekStart(f.end_week))}
         </div>
         <div className="form-row">
@@ -440,7 +440,7 @@ function LogDialog({ activityId, onClose, toast }: { activityId?: number; onClos
           <label>What did you do?</label>
           <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
-        <div className="faint" style={{ fontSize: 12 }}>
+        <div className="faint" style={{ fontSize: 13.5 }}>
           <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to save
         </div>
         {err && <div style={{ color: "var(--bad)" }}>{err}</div>}

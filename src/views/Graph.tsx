@@ -4,18 +4,19 @@ import {
   BackgroundVariant,
   Controls,
   Handle,
-  MiniMap,
   Position,
   ReactFlow,
   type Edge,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
+import { Plus, Sparkles, Waypoints } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDialogs } from "../components/dialogs";
 import { Dot, HealthPill, ProgressBar, StatusPill } from "../components/ui";
 import { listRepos } from "../db/repo";
+import { seedDemo } from "../db/seed";
 import { activityKey, type ActivityRow, type Project, type Repo } from "../db/types";
 import { diffDays, fmtShort } from "../lib/dates";
 import { HEALTH_COLOR, HEALTH_LABEL, fmtHours, fmtPct, fmtSigned, type ActivityMetrics, type Health, type ProjectRollup } from "../lib/metrics";
@@ -34,7 +35,7 @@ const NODE_H = 64;
 function ProjectNode({ data, selected }: NodeProps<Node<ProjectData>>) {
   const { project: p, rollup: r, dim } = data;
   return (
-    <div className="gnode gproject" style={{ borderColor: selected ? "#e6edf3" : p.color, opacity: dim ? 0.25 : 1 }}>
+    <div className="gnode gproject" style={{ borderColor: selected ? "var(--text)" : p.color, opacity: dim ? 0.25 : 1 }}>
       <Handle type="source" position={Position.Right} />
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <Dot color={p.color} size={10} />
@@ -43,7 +44,7 @@ function ProjectNode({ data, selected }: NodeProps<Node<ProjectData>>) {
       </div>
       <div style={{ fontWeight: 600, fontSize: 14, margin: "4px 0 6px" }}>{p.name}</div>
       <ProgressBar value={r.progress} color={p.color} />
-      <div className="faint mono" style={{ fontSize: 10, marginTop: 4 }}>
+      <div className="faint mono" style={{ fontSize: 12, marginTop: 4 }}>
         {r.progress}% · pace {fmtPct(r.pace)}
       </div>
     </div>
@@ -57,7 +58,7 @@ function ActivityNode({ data, selected }: NodeProps<Node<ActivityData>>) {
     <div
       className="gnode gactivity"
       style={{
-        borderColor: selected ? "#e6edf3" : "var(--border-strong)",
+        borderColor: selected ? "var(--text)" : "var(--border-strong)",
         boxShadow: `inset 3px 0 0 ${HEALTH_COLOR[m.health]}`,
         opacity: dim ? 0.2 : 1,
       }}
@@ -65,10 +66,10 @@ function ActivityNode({ data, selected }: NodeProps<Node<ActivityData>>) {
       <Handle type="target" position={Position.Left} />
       <Handle type="source" position={Position.Right} />
       <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-        <span className="mono faint" style={{ fontSize: 10 }}>
+        <span className="mono faint" style={{ fontSize: 12 }}>
           {activityKey(a)}
         </span>
-        <span style={{ marginLeft: "auto", fontSize: 10, color: HEALTH_COLOR[m.health] }}>{HEALTH_LABEL[m.health]}</span>
+        <span style={{ marginLeft: "auto", fontSize: 12, color: HEALTH_COLOR[m.health] }}>{HEALTH_LABEL[m.health]}</span>
       </div>
       <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", margin: "2px 0 5px" }}>{a.name}</div>
       <ProgressBar value={progress} color={a.project_color} />
@@ -78,7 +79,7 @@ function ActivityNode({ data, selected }: NodeProps<Node<ActivityData>>) {
 
 function RepoNode({ data, selected }: NodeProps<Node<RepoData>>) {
   return (
-    <div className="gnode grepo" style={{ borderColor: selected ? "#e6edf3" : undefined, opacity: data.dim ? 0.25 : 1 }}>
+    <div className="gnode grepo" style={{ borderColor: selected ? "var(--text)" : undefined, opacity: data.dim ? 0.25 : 1 }}>
       <Handle type="target" position={Position.Left} />
       <span className="faint">⎇</span> <span className="mono">{data.repo.full_name}</span>
     </div>
@@ -91,6 +92,7 @@ type Selection = { kind: "project"; id: number } | { kind: "activity"; id: numbe
 
 export default function Graph() {
   const ws = useWorkspace();
+  const { newProject } = useDialogs();
   const { data: repos } = useData(listRepos);
   const [sel, setSel] = useState<Selection>(null);
   const [query, setQuery] = useState("");
@@ -153,7 +155,7 @@ export default function Graph() {
           position: { x: 300 + maxX + NODE_W + 120, y: y + i * 50 },
           data: { repo: r, dim: filtering && !anyMatch },
         });
-        edges.push({ id: `pr${r.id}`, source: `p${p.id}`, target: `r${r.id}`, style: { stroke: "#475569", strokeDasharray: "2 4" } });
+        edges.push({ id: `pr${r.id}`, source: `p${p.id}`, target: `r${r.id}`, style: { stroke: "var(--line)", strokeDasharray: "2 4" } });
       });
       y += Math.max(bandH, projectRepos.length * 50) + BAND_GAP;
     }
@@ -165,7 +167,7 @@ export default function Graph() {
         source: `a${d.from_id}`,
         target: `a${d.to_id}`,
         animated: from?.health !== "done",
-        style: { stroke: from && ["behind", "blocked"].includes(from.health) ? "#ef4444" : "#94a3b8", strokeWidth: 1.5 },
+        style: { stroke: from && ["behind", "blocked"].includes(from.health) ? "var(--bad)" : "var(--text-dim)", strokeWidth: 1.5 },
       });
     }
     return { nodes, edges };
@@ -186,10 +188,29 @@ export default function Graph() {
               </option>
             ))}
           </select>
-          <span className="faint" style={{ fontSize: 11 }}>
+          <span className="faint" style={{ fontSize: 12.5 }}>
             x-axis = time · arrows = dependencies
           </span>
         </div>
+        {nodes.length === 0 && (
+          <div className="graph-empty">
+            <div>
+              <div className="orb">
+                <Waypoints size={30} />
+              </div>
+              <h2>Nothing in orbit yet</h2>
+              <p>The graph maps projects, activities and repos on a time axis. Create a project to see it come alive.</p>
+              <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+                <button className="btn primary" onClick={newProject}>
+                  <Plus size={16} /> New project
+                </button>
+                <button className="btn" onClick={() => seedDemo()}>
+                  <Sparkles size={16} /> Load demo data
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         <ReactFlow
           key={nodes.length}
           nodes={nodes}
@@ -204,21 +225,8 @@ export default function Graph() {
           onNodeClick={(_, n) => setSel({ kind: n.type as "project" | "activity" | "repo", id: Number(n.id.slice(1)) })}
           onPaneClick={() => setSel(null)}
         >
-          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#1f2735" />
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--grid-dot)" />
           <Controls showInteractive={false} />
-          <MiniMap
-            pannable
-            zoomable
-            style={{ background: "#11151c" }}
-            maskColor="rgba(11,14,19,0.7)"
-            nodeColor={(n) =>
-              n.type === "project"
-                ? (n.data as ProjectData).project.color
-                : n.type === "activity"
-                  ? HEALTH_COLOR[(n.data as ActivityData).m.health]
-                  : "#475569"
-            }
-          />
         </ReactFlow>
       </div>
       {sel && <Inspector ws={ws} sel={sel} repos={repos ?? []} onSelect={setSel} />}
@@ -252,7 +260,7 @@ function Inspector({
         <h2>
           <Dot color={p.color} size={10} /> {p.name}
         </h2>
-        <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+        <div style={{ display: "flex", gap: 6, marginBottom: 18 }}>
           <StatusPill status={p.status} />
           <HealthPill health={r.health} />
         </div>
@@ -291,7 +299,7 @@ function Inspector({
       <>
         <div className="insp-type">Activity · {activityKey(a)}</div>
         <h2>{a.name}</h2>
-        <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+        <div style={{ display: "flex", gap: 6, marginBottom: 18 }}>
           <StatusPill status={a.status} />
           <HealthPill health={m.health} />
         </div>

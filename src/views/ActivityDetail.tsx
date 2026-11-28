@@ -11,11 +11,11 @@ import { useData } from "../lib/useData";
 import { useWorkspace } from "../lib/workspace";
 
 export const CHART_THEME = {
-  grid: "#252d3a",
-  axis: "#66748a",
-  planned: "#334055",
-  actual: "#3b82f6",
-  tooltip: { background: "#151a23", border: "1px solid #334055", borderRadius: 6, color: "#e6edf3" },
+  grid: "var(--border)",
+  axis: "var(--text-faint)",
+  planned: "var(--chart-planned)",
+  actual: "var(--accent)",
+  tooltip: { background: "var(--bg-panel-solid)", border: "1px solid var(--border-strong)", borderRadius: 10, color: "var(--text)", fontSize: 13 },
 };
 
 export default function ActivityDetail() {
@@ -88,7 +88,7 @@ export default function ActivityDetail() {
         </div>
       </div>
 
-      <div className="grid kpis" style={{ marginBottom: 14 }}>
+      <div className="grid kpis" style={{ marginBottom: 18 }}>
         <Kpi
           label="Progress"
           value={`${a.status === "done" ? 100 : a.progress}%`}
@@ -105,7 +105,7 @@ export default function ActivityDetail() {
         />
       </div>
 
-      <div className="grid halves" style={{ marginBottom: 12 }}>
+      <div className="grid halves" style={{ marginBottom: 18 }}>
         <div className="panel">
           <div className="panel-head">
             <h3>Weekly planned vs actual</h3>
@@ -114,10 +114,10 @@ export default function ActivityDetail() {
             <ResponsiveContainer>
               <ComposedChart data={series}>
                 <CartesianGrid stroke={CHART_THEME.grid} vertical={false} />
-                <XAxis dataKey="week" stroke={CHART_THEME.axis} fontSize={11} />
-                <YAxis stroke={CHART_THEME.axis} fontSize={11} width={30} />
-                <Tooltip contentStyle={CHART_THEME.tooltip} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <XAxis dataKey="week" stroke={CHART_THEME.axis} fontSize={12} />
+                <YAxis stroke={CHART_THEME.axis} fontSize={12} width={30} />
+                <Tooltip contentStyle={CHART_THEME.tooltip} cursor={{ fill: "var(--hover-veil)" }} />
+                <Legend wrapperStyle={{ fontSize: 13.5 }} />
                 <Bar dataKey="planned" name="Planned" fill={CHART_THEME.planned} radius={[3, 3, 0, 0]} />
                 <Bar dataKey="actual" name="Actual" fill={a.project_color} radius={[3, 3, 0, 0]} />
               </ComposedChart>
@@ -132,11 +132,11 @@ export default function ActivityDetail() {
             <ResponsiveContainer>
               <ComposedChart data={cumulative}>
                 <CartesianGrid stroke={CHART_THEME.grid} vertical={false} />
-                <XAxis dataKey="week" stroke={CHART_THEME.axis} fontSize={11} />
-                <YAxis stroke={CHART_THEME.axis} fontSize={11} width={30} />
+                <XAxis dataKey="week" stroke={CHART_THEME.axis} fontSize={12} />
+                <YAxis stroke={CHART_THEME.axis} fontSize={12} width={30} />
                 <Tooltip contentStyle={CHART_THEME.tooltip} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line dataKey="cumPlanned" name="Planned" stroke="#66748a" strokeDasharray="4 4" dot={false} />
+                <Legend wrapperStyle={{ fontSize: 13.5 }} />
+                <Line dataKey="cumPlanned" name="Planned" stroke="var(--text-faint)" strokeDasharray="4 4" dot={false} />
                 <Line dataKey="cumActual" name="Actual" stroke={a.project_color} strokeWidth={2} dot={false} />
               </ComposedChart>
             </ResponsiveContainer>
@@ -183,7 +183,7 @@ export default function ActivityDetail() {
             </div>
             <div className="panel-body form">
               <div>
-                <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>
+                <div className="faint" style={{ fontSize: 12.5, marginBottom: 4 }}>
                   BLOCKED BY
                 </div>
                 {upstream.length === 0 && <div className="faint">Nothing</div>}
@@ -192,7 +192,7 @@ export default function ActivityDetail() {
                 ))}
               </div>
               <div>
-                <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>
+                <div className="faint" style={{ fontSize: 12.5, marginBottom: 4 }}>
                   BLOCKS
                 </div>
                 {downstream.length === 0 && <div className="faint">Nothing</div>}
@@ -244,7 +244,7 @@ export default function ActivityDetail() {
                 </tbody>
               </table>
             ) : (
-              <div className="panel-body faint" style={{ fontSize: 12 }}>
+              <div className="panel-body faint" style={{ fontSize: 13.5 }}>
                 Mention <span className="mono">{activityKey(a)}</span> in a commit message and sync GitHub to link commits here.
               </div>
             )}
