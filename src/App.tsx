@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { CommandPalette } from "./components/CommandPalette";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DialogProvider, useDialogs } from "./components/dialogs";
 import { Dot } from "./components/ui";
 import { db } from "./db";
@@ -9,6 +11,7 @@ import { activityKey } from "./db/types";
 import { seedDemo } from "./db/seed";
 import { useWorkspace, type Workspace } from "./lib/workspace";
 import ActivityDetail from "./views/ActivityDetail";
+import Graph from "./views/Graph";
 import Overview from "./views/Overview";
 import ProjectDetail from "./views/ProjectDetail";
 import Projects from "./views/Projects";
@@ -19,6 +22,7 @@ const NAV = [
   { to: "/", label: "Overview", icon: "◉" },
   { to: "/projects", label: "Projects", icon: "▤" },
   { to: "/timeline", label: "Timeline", icon: "▬" },
+  { to: "/graph", label: "Graph", icon: "⬡" },
   { to: "/log", label: "Work log", icon: "≡" },
 ];
 
@@ -95,16 +99,26 @@ function Shell() {
   const ws = useWorkspace();
   const { logWork, newProject } = useDialogs();
   const loc = useLocation();
+  const navigate = useNavigate();
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
+  // Single-key shortcuts: L = log work, G then O/P/T/G/L/H = go to view.
   useEffect(() => {
+    let gPressed = 0;
+    const GO: Record<string, string> = { o: "/", p: "/projects", t: "/timeline", g: "/graph", l: "/log", h: "/github" };
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest("input, textarea, select, [contenteditable]");
-      if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "l") logWork();
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".overlay")) return;
+      const k = e.key.toLowerCase();
+      if (Date.now() - gPressed < 800 && GO[k]) {
+        gPressed = 0;
+        navigate(GO[k]);
+      } else if (k === "g") gPressed = Date.now();
+      else if (k === "l") logWork();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [logWork]);
+  }, [logWork, navigate]);
 
   return (
     <div className="shell">
@@ -138,23 +152,30 @@ function Shell() {
         <div className="sidebar-foot">
           {isTauri() ? "Local SQLite" : "Browser dev mode · IndexedDB"}
           <br />
-          <kbd style={{ marginLeft: 0 }}>L</kbd> log work
+          <kbd style={{ marginLeft: 0 }}>Ctrl K</kbd> search · <kbd style={{ marginLeft: 0 }}>L</kbd> log · <kbd style={{ marginLeft: 0 }}>G</kbd> go
         </div>
       </aside>
       <main className="main">
         <header className="topbar">
           <Crumbs ws={ws} path={loc.pathname} />
+          <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
+            Search or jump to… <kbd>Ctrl K</kbd>
+          </button>
         </header>
-        <div className="content">
+        <CommandPalette ws={ws} open={paletteOpen} setOpen={setPaletteOpen} />
+        <div className={loc.pathname === "/graph" ? "content flush" : "content"}>
+          <ErrorBoundary resetKey={loc.pathname}>
           <Routes>
             <Route path="/" element={<Overview />} />
             <Route path="/timeline" element={<Timeline />} />
+            <Route path="/graph" element={<Graph />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/activities/:id" element={<ActivityDetail />} />
             <Route path="/log" element={<WorkLog />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </ErrorBoundary>
         </div>
       </main>
     </div>
