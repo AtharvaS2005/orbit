@@ -190,3 +190,34 @@ textarea.input { resize: vertical; min-height: 64px; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 5px; border: 2px solid var(--bg); }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- Graph ---------- */
+.react-flow { --xy-background-color: var(--bg); }
+.react-flow__controls button { background: var(--bg-panel); border-color: var(--border); fill: var(--text-dim); }
+.react-flow__handle { opacity: 0; pointer-events: none; }
+.gnode { background: var(--bg-panel); border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text); font-size: 12px; }
+.gproject { width: 210px; padding: 10px 12px; border-width: 1.5px; }
+.gactivity { width: 200px; padding: 7px 10px; }
+.grepo { padding: 6px 10px; border-style: dashed; }
+.react-flow__node.selected .gnode, .gnode:hover { box-shadow: 0 0 0 1px var(--accent); }
+.graph-toolbar {
+  position: absolute; top: 12px; left: 12px; z-index: 5;
+  display: flex; gap: 8px; align-items: center;
+  background: rgba(17, 21, 28, 0.9); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px;
+}
+.inspector {
+  width: 340px; flex: none; overflow: auto;
+  background: var(--bg-elev); border-left: 1px solid var(--border); padding: 16px;
+}
+.inspector h2 { font-size: 16px; margin: 4px 0 8px; display: flex; align-items: center; gap: 8px; }
+.insp-type { color: var(--text-faint); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; margin: 10px 0 4px; }
+.insp-actions { display: flex; gap: 8px; margin-top: 16px; }
+table.props { width: 100%; border-collapse: collapse; }
+table.props td { padding: 5px 0; border-bottom: 1px solid var(--border); }
+table.props td:first-child { color: var(--text-dim); width: 45%; }
+.link-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  background: none; border: 1px solid transparent; border-radius: var(--radius);
+  padding: 5px 8px; cursor: pointer; color: var(--text);
+}
+.link-row:hover { background: var(--bg-hover); border-color: var(--border); }
