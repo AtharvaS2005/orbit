@@ -27,3 +27,4 @@ npm-debug.log*
 # Local editor/agent tooling
 .claude/
 *.tsbuildinfo
+.vite/
