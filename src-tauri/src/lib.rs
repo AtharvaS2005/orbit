@@ -1,0 +1,13 @@
+mod secrets;
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_sql::Builder::default().build())
+        .invoke_handler(tauri::generate_handler![
+            secrets::set_secret,
+            secrets::get_secret,
+            secrets::delete_secret
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Orbit");
+}
