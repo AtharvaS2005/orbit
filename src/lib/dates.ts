@@ -56,6 +56,11 @@ export function fmtShort(iso: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
+/** Range covered by a week-based plan: first Monday through the last week's Sunday. */
+export function fmtSpan(startWeek: string, endWeek: string): string {
+  return `${fmtShort(startWeek)} → ${fmtShort(addDays(endWeek, 6))}`;
+}
+
 export function fmtWeek(week: string): string {
   return `Wk of ${fmtShort(week)}`;
 }

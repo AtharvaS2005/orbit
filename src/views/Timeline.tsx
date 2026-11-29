@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Dot, Empty, HealthPill } from "../components/ui";
 import { shiftActivity } from "../db/repo";
 import { activityKey, type ActivityRow } from "../db/types";
-import { addWeeks, diffDays, fmtShort, isoWeekNumber, today, weekStart, weeksBetween } from "../lib/dates";
+import { addWeeks, diffDays, fmtShort, fmtSpan, isoWeekNumber, today, weekStart, weeksBetween } from "../lib/dates";
 import { HEALTH_COLOR, HEALTH_LABEL, fmtHours } from "../lib/metrics";
 import { useWorkspace } from "../lib/workspace";
 
@@ -228,7 +228,7 @@ export default function Timeline() {
               return (
                 <div
                   key={a.id}
-                  title={`${activityKey(a)} ${a.name}\n${fmtShort(a.start_week)} → ${fmtShort(a.end_week)}\n${HEALTH_LABEL[m.health]} · ${fmtHours(m.actualToDate)} / ${fmtHours(m.plannedToDate)} planned to date`}
+                  title={`${activityKey(a)} ${a.name}\n${fmtSpan(a.start_week, a.end_week)}\n${HEALTH_LABEL[m.health]} · ${fmtHours(m.actualToDate)} / ${fmtHours(m.plannedToDate)} planned to date`}
                   onPointerDown={(e) => onPointerDown(e, a)}
                   onPointerMove={onPointerMove}
                   onPointerUp={() => onPointerUp(a)}

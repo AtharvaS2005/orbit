@@ -5,7 +5,7 @@ import { useDialogs } from "../components/dialogs";
 import { Dot, Empty, HealthPill, Kpi, ProgressBar, StatusPill } from "../components/ui";
 import { addDependency, deleteLog, listCommits, removeDependency, setActivityStatus } from "../db/repo";
 import { activityKey } from "../db/types";
-import { fmtShort, weekStart, weeksBetween } from "../lib/dates";
+import { fmtShort, fmtSpan, weekStart, weeksBetween } from "../lib/dates";
 import { HEALTH_COLOR, fmtHours, fmtPct, fmtSigned } from "../lib/metrics";
 import { useData } from "../lib/useData";
 import { useWorkspace } from "../lib/workspace";
@@ -64,7 +64,7 @@ export default function ActivityDetail() {
             <Link to={`/projects/${a.project_id}`} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <Dot color={a.project_color} /> {a.project_name}
             </Link>{" "}
-            · {fmtShort(a.start_week)} → {fmtShort(a.end_week)} · {a.description}
+            · {fmtSpan(a.start_week, a.end_week)} · {a.description}
           </p>
         </div>
         <div className="actions">

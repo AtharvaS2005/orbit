@@ -4,7 +4,7 @@ import { AllocationGrid } from "../components/AllocationGrid";
 import { useDialogs } from "../components/dialogs";
 import { Dot, Empty, HealthPill, Kpi, ProgressBar, StatusPill } from "../components/ui";
 import { activityKey } from "../db/types";
-import { fmtShort } from "../lib/dates";
+import { fmtShort, fmtSpan } from "../lib/dates";
 import { HEALTH_COLOR, fmtHours, fmtPct, fmtSigned } from "../lib/metrics";
 import { useWorkspace } from "../lib/workspace";
 
@@ -117,7 +117,7 @@ export default function ProjectDetail() {
                         <HealthPill health={m.health} />
                       </td>
                       <td className="dim">
-                        {fmtShort(a.start_week)} → {fmtShort(a.end_week)}
+                        {fmtSpan(a.start_week, a.end_week)}
                       </td>
                       <td>
                         <ProgressBar value={a.status === "done" ? 100 : a.progress} color={HEALTH_COLOR[m.health]} />

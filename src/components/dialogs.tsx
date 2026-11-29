@@ -14,7 +14,7 @@ import {
   type ProjectInput,
 } from "../db/repo";
 import { activityKey, type ActivityRow, type ActivityStatus, type Project, type ProjectStatus } from "../db/types";
-import { addWeeks, fmtShort, today, weekStart } from "../lib/dates";
+import { addWeeks, fmtSpan, today, weekStart } from "../lib/dates";
 import { useData } from "../lib/useData";
 import { Modal } from "./ui";
 
@@ -335,7 +335,7 @@ function ActivityDialog({
           </div>
         </div>
         <div className="faint" style={{ fontSize: 13.5 }}>
-          Weeks snap to Monday: {fmtShort(weekStart(f.start_week))} → {fmtShort(weekStart(f.end_week))}
+          Weeks run Monday to Sunday: {fmtSpan(weekStart(f.start_week), weekStart(f.end_week))}
         </div>
         <div className="form-row">
           <div className="field">

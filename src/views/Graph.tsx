@@ -17,7 +17,7 @@ import { useDialogs } from "../components/dialogs";
 import { Dot, HealthPill, ProgressBar, StatusPill } from "../components/ui";
 import { listRepos } from "../db/repo";
 import { activityKey, type ActivityRow, type Project, type Repo } from "../db/types";
-import { diffDays, fmtShort } from "../lib/dates";
+import { diffDays, fmtShort, fmtSpan } from "../lib/dates";
 import { HEALTH_COLOR, HEALTH_LABEL, fmtHours, fmtPct, fmtSigned, type ActivityMetrics, type Health, type ProjectRollup } from "../lib/metrics";
 import { useData } from "../lib/useData";
 import { useWorkspace, type Workspace } from "../lib/workspace";
@@ -302,7 +302,7 @@ function Inspector({
         <p className="dim">{a.description}</p>
         <Props
           rows={[
-            ["Window", `${fmtShort(a.start_week)} → ${fmtShort(a.end_week)}`],
+            ["Window", fmtSpan(a.start_week, a.end_week)],
             ["Progress", `${a.status === "done" ? 100 : a.progress}%`],
             ["This week", `${fmtHours(m.actualThisWeek)} / ${fmtHours(m.plannedThisWeek)}`],
             ["To date", `${fmtHours(m.actualToDate)} / ${fmtHours(m.plannedToDate)}`],
