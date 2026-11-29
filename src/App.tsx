@@ -23,7 +23,6 @@ import { isEmpty, setSetting } from "./db/repo";
 import { activityKey } from "./db/types";
 import { seedDemo } from "./db/seed";
 import { addDays, fmtShort, weekStart } from "./lib/dates";
-import { ThemeProvider, UiSwitch, useTheme } from "./lib/theme";
 import { useWorkspace, type Workspace } from "./lib/workspace";
 import ActivityDetail from "./views/ActivityDetail";
 import GitHub from "./views/GitHub";
@@ -77,7 +76,7 @@ export default function App() {
         <Shell />
       </DialogProvider>
     );
-  return <ThemeProvider>{body}</ThemeProvider>;
+  return body;
 }
 
 function Welcome({ onDone }: { onDone: () => void }) {
@@ -110,10 +109,6 @@ function Welcome({ onDone }: { onDone: () => void }) {
             Start empty
           </button>
         </div>
-        <div className="welcome-ui">
-          <span className="faint">Interface</span>
-          <UiSwitch />
-        </div>
       </div>
     </div>
   );
@@ -125,7 +120,6 @@ function Shell() {
   const loc = useLocation();
   const navigate = useNavigate();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const { ui } = useTheme();
 
   // Single-key shortcuts: L = log work, G then O/P/T/G/L/H = go to view.
   useEffect(() => {
@@ -176,7 +170,7 @@ function Shell() {
 
   return (
     <>
-      {ui === "atlas" ? <AtlasShell {...chrome} /> : <NebulaShell {...chrome} />}
+      <AtlasShell {...chrome} />
       <CommandPalette ws={ws} open={paletteOpen} setOpen={setPaletteOpen} />
     </>
   );
@@ -199,73 +193,7 @@ function weekLabel() {
 const openCount = (ws: Workspace, projectId: number) =>
   ws.activities.filter((a) => a.project_id === projectId && a.status !== "done").length;
 
-/* ---------- Version A: Nebula — floating glass sidebar ---------- */
-
-function NebulaShell({ ws, path, openPalette, logWork, newProject, children }: ChromeProps) {
-  return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <img src="/orbit.svg" alt="" />
-          <div>
-            <b>Orbit</b>
-            <small>project command center</small>
-          </div>
-        </div>
-        <button className="btn primary block" onClick={logWork}>
-          <Timer size={17} /> Log work <kbd>L</kbd>
-        </button>
-        <nav className="nav">
-          <div className="nav-section">Workspace</div>
-          {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === "/"}>
-              <n.icon size={18} strokeWidth={1.8} />
-              {n.label}
-              <span className="nav-key">G {n.key}</span>
-            </NavLink>
-          ))}
-          <div className="nav-section with-action">
-            Projects
-            <button className="icon-btn" onClick={newProject} title="New project" aria-label="New project">
-              <Plus size={15} />
-            </button>
-          </div>
-          {ws?.projects.length === 0 && (
-            <button className="nav-empty" onClick={newProject}>
-              <Plus size={14} /> Create your first project
-            </button>
-          )}
-          {ws?.projects.map((p) => (
-            <NavLink key={p.id} to={`/projects/${p.id}`}>
-              <span className="dot" style={{ background: p.color, color: p.color }} />
-              <span className="ellipsis">{p.name}</span>
-              <span className="count">{openCount(ws, p.id)}</span>
-            </NavLink>
-          ))}
-        </nav>
-        <div className="sidebar-foot">
-          <NavLink to="/settings" className="foot-link">
-            <SettingsIcon size={16} /> Settings
-          </NavLink>
-          <UiSwitch />
-          <div className="foot-meta">{isTauri() ? "Local SQLite · offline" : "Browser dev mode · IndexedDB"}</div>
-        </div>
-      </aside>
-      <main className="main">
-        <header className="topbar">
-          <Crumbs ws={ws} path={path} variant="nebula" />
-          <span className="week-chip">Week of {weekLabel()}</span>
-          <button className="search-trigger" onClick={openPalette}>
-            <Search size={16} /> Search or jump to… <kbd>Ctrl K</kbd>
-          </button>
-        </header>
-        {children}
-      </main>
-    </div>
-  );
-}
-
-/* ---------- Version B: Atlas — command-center top navigation ---------- */
+/* ---------- Shell: command-center top navigation ---------- */
 
 function AtlasShell({ ws, path, openPalette, logWork, newProject, children }: ChromeProps) {
   return (
@@ -292,10 +220,9 @@ function AtlasShell({ ws, path, openPalette, logWork, newProject, children }: Ch
         <NavLink to="/settings" className="icon-btn lg" title="Settings" aria-label="Settings">
           <SettingsIcon size={18} />
         </NavLink>
-        <UiSwitch compact />
       </header>
       <div className="atlas-strip">
-        <Crumbs ws={ws} path={path} variant="atlas" />
+        <Crumbs ws={ws} path={path} />
         <div className="strip-projects">
           {ws?.projects.map((p) => (
             <NavLink key={p.id} to={`/projects/${p.id}`} className="proj-chip" title={p.name}>
@@ -315,7 +242,7 @@ function AtlasShell({ ws, path, openPalette, logWork, newProject, children }: Ch
   );
 }
 
-function Crumbs({ ws, path, variant }: { ws?: Workspace; path: string; variant: "nebula" | "atlas" }) {
+function Crumbs({ ws, path }: { ws?: Workspace; path: string }) {
   const parts: { label: ReactNode; to?: string }[] = [];
   const [, section, id] = path.split("/");
   if (section === "projects") {
@@ -332,17 +259,6 @@ function Crumbs({ ws, path, variant }: { ws?: Workspace; path: string; variant: 
   } else if (section === "settings") {
     parts.push({ label: "Settings" });
   } else {
-    // Top-level page: the page itself shows the title, so the bar shows context instead.
-    if (variant === "nebula") {
-      const h = new Date().getHours();
-      const greet = h < 5 ? "Burning the midnight oil" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-      return (
-        <div className="crumbs greet">
-          <b>{greet}</b>
-          <span className="faint">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</span>
-        </div>
-      );
-    }
     const n = NAV.find((x) => x.to === `/${section ?? ""}`);
     parts.push({ label: "Workspace", to: "/" });
     parts.push({ label: n?.label ?? "Overview" });

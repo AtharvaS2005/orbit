@@ -3,14 +3,12 @@ import { useDialogs } from "../components/dialogs";
 import { db } from "../db";
 import { isTauri } from "../db/driver";
 import { seedDemo, resetAll } from "../db/seed";
-import { UI_VERSIONS, useTheme } from "../lib/theme";
 
 const TABLES = ["projects", "activities", "allocations", "work_logs", "dependencies", "repos", "commits", "contributions"];
 
 export default function Settings() {
   const { toast } = useDialogs();
   const [confirm, setConfirm] = useState("");
-  const { ui, setUi } = useTheme();
 
   const exportJson = async () => {
     const d = await db();
@@ -32,45 +30,7 @@ export default function Settings() {
       <div className="page-head">
         <div>
           <h1>Settings</h1>
-          <p>Appearance, local data and maintenance.</p>
-        </div>
-      </div>
-      <div className="panel" style={{ marginBottom: 18 }}>
-        <div className="panel-head">
-          <h3>Interface version</h3>
-          <span className="faint" style={{ fontSize: 13 }}>Saved on this device · switch any time</span>
-        </div>
-        <div className="panel-body ui-cards">
-          {UI_VERSIONS.map((v) => (
-            <button key={v.id} className={`ui-card ${ui === v.id ? "on" : ""}`} onClick={() => setUi(v.id)} data-preview={v.id}>
-              <div className="ui-thumb" aria-hidden>
-                {v.id === "nebula" ? (
-                  <>
-                    <i className="t-side" />
-                    <i className="t-top" />
-                    <i className="t-card a" />
-                    <i className="t-card b" />
-                    <i className="t-card c" />
-                  </>
-                ) : (
-                  <>
-                    <i className="t-bar" />
-                    <i className="t-strip" />
-                    <i className="t-card a" />
-                    <i className="t-card b" />
-                    <i className="t-card c" />
-                  </>
-                )}
-              </div>
-              <div>
-                <b>
-                  {v.tag} · {v.name}
-                  {ui === v.id && <span className="pill info" style={{ marginLeft: 10 }}>Active</span>}
-                </b>
-                <p className="dim">{v.blurb}</p>
-              </div>
-            </button>
-          ))}
+          <p>Local data and maintenance.</p>
         </div>
       </div>
       <div className="grid halves">
