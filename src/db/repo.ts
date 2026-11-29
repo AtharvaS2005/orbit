@@ -320,6 +320,20 @@ export async function setSetting(key: string, value: string): Promise<void> {
 
 // ---------- Misc ----------
 
+/** Delete every project, plan, log and synced GitHub row (the token lives in the OS keychain). */
+export async function resetAll(): Promise<void> {
+  const d = await db();
+  for (const t of ["commits", "contributions", "repos", "dependencies", "work_logs", "allocations", "activities", "projects", "settings"]) {
+    await d.execute(`DELETE FROM ${t}`);
+  }
+  notifyChange();
+}
+
+/** First run: no projects and the welcome screen has not been dismissed. */
+export async function needsOnboarding(): Promise<boolean> {
+  return (await isEmpty()) && !(await getSetting("onboarded"));
+}
+
 export async function isEmpty(): Promise<boolean> {
   const [{ n }] = await (await db()).select<{ n: number }>("SELECT COUNT(*) AS n FROM projects");
   return n === 0;

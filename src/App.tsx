@@ -19,9 +19,8 @@ import { DialogProvider, useDialogs } from "./components/dialogs";
 import { Dot } from "./components/ui";
 import { db } from "./db";
 import { isTauri } from "./db/driver";
-import { isEmpty, setSetting } from "./db/repo";
+import { needsOnboarding, setSetting } from "./db/repo";
 import { activityKey } from "./db/types";
-import { seedDemo } from "./db/seed";
 import { addDays, fmtShort, weekStart } from "./lib/dates";
 import { useWorkspace, type Workspace } from "./lib/workspace";
 import ActivityDetail from "./views/ActivityDetail";
@@ -52,7 +51,7 @@ export default function App() {
     (async () => {
       try {
         await db();
-        setState((await isEmpty()) ? "welcome" : "ready");
+        setState((await needsOnboarding()) ? "welcome" : "ready");
       } catch (e) {
         console.error(e);
         setState({ error: String(e) });
@@ -93,20 +92,11 @@ function Welcome({ onDone }: { onDone: () => void }) {
           <button
             className="btn primary"
             onClick={async () => {
-              await seedDemo();
-              onDone();
-            }}
-          >
-            Explore with demo data
-          </button>
-          <button
-            className="btn"
-            onClick={async () => {
               await setSetting("onboarded", "1");
               onDone();
             }}
           >
-            Start empty
+            Get started
           </button>
         </div>
       </div>

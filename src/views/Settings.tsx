@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useDialogs } from "../components/dialogs";
 import { db } from "../db";
 import { isTauri } from "../db/driver";
-import { seedDemo, resetAll } from "../db/seed";
+import { resetAll } from "../db/repo";
 
 const TABLES = ["projects", "activities", "allocations", "work_logs", "dependencies", "repos", "commits", "contributions"];
 
@@ -75,18 +75,6 @@ export default function Settings() {
                 }}
               >
                 Erase
-              </button>
-            </div>
-            <div>
-              <button
-                className="btn"
-                onClick={async () => {
-                  await resetAll();
-                  await seedDemo();
-                  toast("Demo workspace loaded");
-                }}
-              >
-                Replace with demo data
               </button>
             </div>
           </div>

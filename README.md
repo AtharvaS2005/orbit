@@ -39,7 +39,7 @@ npm run dev           # browser-only dev mode at http://localhost:1420 (data kep
 npx tauri build       # release build + installers
 ```
 
-On first launch you can load a demo workspace or start empty. **Settings → Replace with demo data / Erase** switches between them.
+On first launch the workspace is empty: create a project, add activities, and log work against them. **Settings → Erase** clears everything.
 
 ### Connecting GitHub
 
@@ -53,7 +53,7 @@ The desktop app stores its database in the OS app-data folder (Windows: `%APPDAT
 
 ```
 src/
-  db/          driver (Tauri SQL / sql.js), migrations, typed queries, demo seed
+  db/          driver (Tauri SQL / sql.js), migrations, typed queries
   lib/         dates, schedule metrics, GitHub sync, secrets, data hooks
   components/  dialogs, command palette, allocation grid, heatmap, UI primitives
   views/       Overview, Projects, ProjectDetail, ActivityDetail, Timeline, Graph, WorkLog, GitHub, Settings

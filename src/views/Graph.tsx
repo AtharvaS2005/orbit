@@ -10,13 +10,12 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { Plus, Sparkles, Waypoints } from "lucide-react";
+import { Plus, Waypoints } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDialogs } from "../components/dialogs";
 import { Dot, HealthPill, ProgressBar, StatusPill } from "../components/ui";
 import { listRepos } from "../db/repo";
-import { seedDemo } from "../db/seed";
 import { activityKey, type ActivityRow, type Project, type Repo } from "../db/types";
 import { diffDays, fmtShort } from "../lib/dates";
 import { HEALTH_COLOR, HEALTH_LABEL, fmtHours, fmtPct, fmtSigned, type ActivityMetrics, type Health, type ProjectRollup } from "../lib/metrics";
@@ -203,9 +202,6 @@ export default function Graph() {
               <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
                 <button className="btn primary" onClick={newProject}>
                   <Plus size={16} /> New project
-                </button>
-                <button className="btn" onClick={() => seedDemo()}>
-                  <Sparkles size={16} /> Load demo data
                 </button>
               </div>
             </div>
