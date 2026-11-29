@@ -11,7 +11,7 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { ArrowUpRight, Plus, Timer, Waypoints } from "lucide-react";
+import { ArrowUpRight, Ban, Check, CircleDashed, GitBranch, Play, Plus, Timer, Waypoints } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDialogs } from "../components/dialogs";
@@ -25,46 +25,43 @@ import { useData } from "../lib/useData";
 import { useWorkspace, type Workspace } from "../lib/workspace";
 
 type ProjectData = { project: Project; rollup: ProjectRollup; dim: boolean; count: number; planned: number; logged: number };
-type ActivityData = { a: ActivityRow; m: ActivityMetrics; dim: boolean; width: number; now: boolean; weeks: number };
+type ActivityData = { a: ActivityRow; m: ActivityMetrics; dim: boolean; now: boolean; weeks: number };
 type RepoData = { repo: Repo; dim: boolean };
 type GridData = { weeks: string[]; height: number; today: number | null; current: string };
-type BandData = { color: string; width: number; height: number; dim: boolean };
 
-/* Layout: one column per week, one swimlane per project. */
-const WEEK_PX = 236; // column width
-const GAP = 16; // space between cards
-const CARD_H = 100;
-const LANE_X = 300; // where the week columns start (project cards sit to the left)
-const HEADER_H = 56;
-const BAND_PAD = 18;
-const BAND_GAP = 26;
+/* Layout: a left-to-right flowchart. Project hubs on the left fan out to their
+   activities, which sit in the column of their start week; arrows are dependencies. */
+const COL_W = 280; // one week
+const NODE_W = 240;
+const NODE_H = 84;
+const ROW_GAP = 18;
+const LANE_X = 380; // where week 1 starts
+const HEADER_H = 58;
+const PROJECT_GAP = 70;
+
+const STATUS_ICON = { todo: CircleDashed, active: Play, blocked: Ban, done: Check } as const;
 
 function ProjectNode({ data, selected }: NodeProps<Node<ProjectData>>) {
   const { project: p, rollup: r, dim, count, planned, logged } = data;
   return (
-    <div
-      className={`gnode gproject${selected ? " is-selected" : ""}`}
-      style={{ ["--pc" as string]: p.color, opacity: dim ? 0.3 : 1 }}
-    >
+    <div className={`gnode ghub${selected ? " is-selected" : ""}`} style={{ ["--pc" as string]: p.color, opacity: dim ? 0.3 : 1 }}>
       <Handle type="source" position={Position.Right} />
-      <div className="gp-top">
-        <span className="gp-code mono">{p.code}</span>
-        <span className="gp-health" style={{ color: HEALTH_COLOR[r.health] }}>
-          <i style={{ background: HEALTH_COLOR[r.health] }} />
-          {HEALTH_LABEL[r.health]}
-        </span>
-      </div>
-      <div className="gp-name">{p.name}</div>
-      <div className="gp-ring-row">
+      <div className="gh-orb">
         <ProgressRing value={r.progress} color={p.color} />
-        <div className="gp-stats">
-          <div>
-            <b className="mono">{count}</b> activities
-          </div>
-          <div>
-            <b className="mono">{fmtHours(logged)}</b> of {fmtHours(planned)}
-          </div>
-          <div className="faint">pace {fmtPct(r.pace)}</div>
+      </div>
+      <div className="gh-meta">
+        <div className="gh-top">
+          <span className="mono gh-code">{p.code}</span>
+          <span className="gh-health" style={{ color: HEALTH_COLOR[r.health] }}>
+            <i style={{ background: HEALTH_COLOR[r.health] }} />
+            {HEALTH_LABEL[r.health]}
+          </span>
+        </div>
+        <div className="gh-name" title={p.name}>
+          {p.name}
+        </div>
+        <div className="gh-stats mono">
+          {count} act · {fmtHours(logged)}/{fmtHours(planned)} · pace {fmtPct(r.pace)}
         </div>
       </div>
     </div>
@@ -72,23 +69,24 @@ function ProjectNode({ data, selected }: NodeProps<Node<ProjectData>>) {
 }
 
 function ProgressRing({ value, color }: { value: number; color: string }) {
-  const R = 22;
+  const R = 25;
   const C = 2 * Math.PI * R;
   return (
-    <svg width={56} height={56} viewBox="0 0 56 56" className="gp-ring" aria-label={`${value}% complete`}>
-      <circle cx={28} cy={28} r={R} fill="none" stroke="var(--border-strong)" strokeWidth={5} />
+    <svg width={62} height={62} viewBox="0 0 62 62" aria-label={`${value}% complete`}>
+      <circle cx={31} cy={31} r={R} fill="none" stroke="var(--border-strong)" strokeWidth={4} />
       <circle
-        cx={28}
-        cy={28}
+        cx={31}
+        cy={31}
         r={R}
         fill="none"
         stroke={color}
-        strokeWidth={5}
+        strokeWidth={4}
         strokeLinecap="round"
         strokeDasharray={`${(C * Math.min(100, value)) / 100} ${C}`}
-        transform="rotate(-90 28 28)"
+        transform="rotate(-90 31 31)"
+        style={{ filter: `drop-shadow(0 0 4px ${color})` }}
       />
-      <text x={28} y={32.5} textAnchor="middle" fontSize={12.5} fontWeight={600} fill="var(--text)">
+      <text x={31} y={35.5} textAnchor="middle" fontSize={13} fontWeight={600} fill="var(--text)">
         {value}%
       </text>
     </svg>
@@ -96,37 +94,39 @@ function ProgressRing({ value, color }: { value: number; color: string }) {
 }
 
 function ActivityNode({ data, selected }: NodeProps<Node<ActivityData>>) {
-  const { a, m, dim, width, now, weeks } = data;
+  const { a, m, dim, now, weeks } = data;
   const done = a.status === "done";
   const progress = done ? 100 : a.progress;
+  const Icon = STATUS_ICON[a.status] ?? CircleDashed;
   return (
     <div
-      className={`gnode gactivity${selected ? " is-selected" : ""}${now ? " is-now" : ""}${done ? " is-done" : ""}`}
-      style={{ ["--pc" as string]: a.project_color, ["--hc" as string]: HEALTH_COLOR[m.health], width, opacity: dim ? 0.18 : 1 }}
+      className={`gnode gact${selected ? " is-selected" : ""}${now ? " is-now" : ""}${done ? " is-done" : ""}`}
+      style={{ ["--pc" as string]: a.project_color, ["--hc" as string]: HEALTH_COLOR[m.health], opacity: dim ? 0.18 : 1 }}
     >
-      <Handle type="target" position={Position.Left} />
-      <Handle type="source" position={Position.Right} />
+      <Handle type="target" position={Position.Left} id="l" />
       <Handle type="target" position={Position.Top} id="t" />
+      <Handle type="source" position={Position.Right} id="r" />
       <Handle type="source" position={Position.Bottom} id="b" />
-      <div className="ga-top">
-        <span className="mono ga-key">{activityKey(a)}</span>
-        {now && <span className="ga-now">this week</span>}
-        <span className="ga-health">
-          <i />
-          {HEALTH_LABEL[m.health]}
-        </span>
+      <div className="ga-icon" title={HEALTH_LABEL[m.health]}>
+        <Icon size={16} strokeWidth={2.4} />
       </div>
-      <div className="ga-name" title={a.name}>
-        {a.name}
-      </div>
-      <div className="ga-foot">
-        <div className="ga-bar">
-          <span style={{ width: `${progress}%` }} />
+      <div className="ga-body">
+        <div className="ga-top">
+          <span className="mono ga-key">{activityKey(a)}</span>
+          {now ? <span className="ga-now">now</span> : weeks > 1 ? <span className="ga-weeks mono">{weeks}w</span> : null}
+          <span className="ga-health">{HEALTH_LABEL[m.health]}</span>
         </div>
-        <span className="mono ga-hours">
-          {fmtHours(m.actualToDate)}/{fmtHours(m.plannedTotal)}
-          {weeks > 1 ? ` · ${weeks}w` : ""}
-        </span>
+        <div className="ga-name" title={a.name}>
+          {a.name}
+        </div>
+        <div className="ga-foot">
+          <div className="ga-bar">
+            <span style={{ width: `${progress}%` }} />
+          </div>
+          <span className="mono ga-hours">
+            {fmtHours(m.actualToDate)}/{fmtHours(m.plannedTotal)}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -136,18 +136,18 @@ function RepoNode({ data, selected }: NodeProps<Node<RepoData>>) {
   return (
     <div className={`gnode grepo${selected ? " is-selected" : ""}`} style={{ opacity: data.dim ? 0.3 : 1 }}>
       <Handle type="target" position={Position.Left} />
-      <span className="faint">⎇</span> <span className="mono">{data.repo.full_name}</span>
+      <GitBranch size={14} className="faint" /> <span className="mono">{data.repo.full_name}</span>
     </div>
   );
 }
 
-/** Week columns, header labels and the "today" line, drawn behind everything. */
+/** Week guides, header labels and the "today" line, drawn behind everything. */
 function GridNode({ data }: NodeProps<Node<GridData>>) {
   const { weeks, height, today, current } = data;
   return (
-    <div className="ggrid" style={{ width: weeks.length * WEEK_PX, height }}>
+    <div className="ggrid" style={{ width: weeks.length * COL_W, height }}>
       {weeks.map((w, i) => (
-        <div key={w} className={`ggrid-col${w === current ? " is-current" : ""}`} style={{ left: i * WEEK_PX, width: WEEK_PX }}>
+        <div key={w} className={`ggrid-col${w === current ? " is-current" : ""}`} style={{ left: i * COL_W, width: COL_W }}>
           <div className="ggrid-head">
             <span className="mono">W{isoWeekNumber(w)}</span>
             <b>{fmtShort(w)}</b>
@@ -164,23 +164,10 @@ function GridNode({ data }: NodeProps<Node<GridData>>) {
   );
 }
 
-/** Tinted swimlane behind one project's row. */
-function BandNode({ data }: NodeProps<Node<BandData>>) {
-  return <div className="gband" style={{ ["--pc" as string]: data.color, width: data.width, height: data.height, opacity: data.dim ? 0.35 : 1 }} />;
-}
-
-const nodeTypes = { project: ProjectNode, activity: ActivityNode, repo: RepoNode, grid: GridNode, band: BandNode };
+const nodeTypes = { project: ProjectNode, activity: ActivityNode, repo: RepoNode, grid: GridNode };
 
 type Selection = { kind: "project"; id: number } | { kind: "activity"; id: number } | { kind: "repo"; id: number } | null;
-
-const backdrop = (n: Omit<Node, "draggable" | "selectable" | "focusable" | "zIndex">): Node => ({
-  ...n,
-  draggable: false,
-  selectable: false,
-  focusable: false,
-  zIndex: -1,
-  className: "gbackdrop",
-});
+const SEL_PREFIX = { project: "p", activity: "a", repo: "r" } as const;
 
 export default function Graph() {
   const ws = useWorkspace();
@@ -190,6 +177,7 @@ export default function Graph() {
   const [query, setQuery] = useState("");
   const [healthFilter, setHealthFilter] = useState<Health | "">("");
   const [hover, setHover] = useState<{ id: number; left: number; top: number } | null>(null);
+  const [hot, setHot] = useState<string | null>(null);
   const hideTimer = useRef<number>();
   const box = useRef<HTMLDivElement>(null);
   const keepHover = () => window.clearTimeout(hideTimer.current);
@@ -208,23 +196,20 @@ export default function Graph() {
     const filtering = !!q || !!healthFilter;
 
     const current = weekStart();
-    const starts = ws.activities.map((a) => a.start_week);
-    const ends = ws.activities.map((a) => a.end_week);
-    const first = [...starts, current].sort()[0];
-    const last = [...ends, current].sort().slice(-1)[0];
+    const first = [...ws.activities.map((a) => a.start_week), current].sort()[0];
+    const last = [...ws.activities.map((a) => a.end_week), current].sort().slice(-1)[0];
     const weeks = weeksBetween(first, last);
     const col = (w: string) => Math.round(diffDays(first, w) / 7);
-    const colsW = weeks.length * WEEK_PX;
-    const projectRepos = (pid: number) => (repos ?? []).filter((r) => r.project_id === pid);
-    const repoW = (repos ?? []).some((r) => r.project_id !== null) ? 280 : 0;
+    const colsW = weeks.length * COL_W;
+    const colOf = new Map<number, number>();
 
     const nodes: Node[] = [];
     const edges: Edge[] = [];
-    let y = HEADER_H + 14;
+    let y = HEADER_H + 22;
 
     for (const p of ws.projects) {
       const acts = ws.activities.filter((a) => a.project_id === p.id);
-      // Greedy lane packing by week: cards in the same week stack, later weeks reuse free lanes.
+      // Each card sits in its start week; a card occupies its row until its end week.
       const lanes: number[] = [];
       const laneOf = new Map<number, number>();
       for (const a of [...acts].sort((x, z) => x.start_week.localeCompare(z.start_week) || x.seq - z.seq)) {
@@ -234,17 +219,15 @@ export default function Graph() {
         lanes[lane] = col(a.end_week);
         laneOf.set(a.id, lane);
       }
+      const projectRepos = (repos ?? []).filter((r) => r.project_id === p.id);
       const rows = Math.max(1, lanes.length);
-      const reposHere = projectRepos(p.id);
-      const bandH = Math.max(rows * (CARD_H + GAP) - GAP, reposHere.length * 52 - 12, 150) + BAND_PAD * 2;
-      const anyMatch = acts.some(matches);
-      const dimProject = filtering && !anyMatch;
+      const blockH = Math.max(rows * (NODE_H + ROW_GAP) - ROW_GAP, projectRepos.length * 50, 92);
+      const dimProject = filtering && !acts.some(matches);
 
-      nodes.push(backdrop({ id: `band${p.id}`, type: "band", position: { x: -24, y }, data: { color: p.color, width: LANE_X + colsW + repoW + 24, height: bandH, dim: dimProject } }));
       nodes.push({
         id: `p${p.id}`,
         type: "project",
-        position: { x: 0, y: y + Math.max(BAND_PAD, bandH / 2 - 78) },
+        position: { x: 20, y: y + blockH / 2 - 46 },
         data: {
           project: p,
           rollup: ws.rollups.get(p.id)!,
@@ -256,60 +239,102 @@ export default function Graph() {
       });
       for (const a of acts) {
         const span = col(a.end_week) - col(a.start_week) + 1;
+        colOf.set(a.id, col(a.start_week));
+        const dim = filtering && !matches(a);
         nodes.push({
           id: `a${a.id}`,
           type: "activity",
-          position: { x: LANE_X + col(a.start_week) * WEEK_PX + GAP / 2, y: y + BAND_PAD + laneOf.get(a.id)! * (CARD_H + GAP) },
+          position: { x: LANE_X + col(a.start_week) * COL_W + (COL_W - NODE_W) / 2, y: y + laneOf.get(a.id)! * (NODE_H + ROW_GAP) },
           data: {
             a,
             m: ws.metrics.get(a.id)!,
-            dim: filtering && !matches(a),
-            width: span * WEEK_PX - GAP,
+            dim,
             now: a.start_week <= current && a.end_week >= current && a.status !== "done",
             weeks: span,
           },
         });
+        edges.push({
+          id: `pa${a.id}`,
+          source: `p${p.id}`,
+          target: `a${a.id}`,
+          targetHandle: "l",
+          type: "default",
+          className: "glink",
+          style: { stroke: p.color, strokeWidth: 1.4, opacity: dim ? 0.08 : 0.42 },
+        });
       }
-      reposHere.forEach((r, i) => {
-        nodes.push({ id: `r${r.id}`, type: "repo", position: { x: LANE_X + colsW + 40, y: y + BAND_PAD + i * 52 }, data: { repo: r, dim: dimProject } });
+      projectRepos.forEach((r, i) => {
+        nodes.push({ id: `r${r.id}`, type: "repo", position: { x: LANE_X + colsW + 50, y: y + i * 50 }, data: { repo: r, dim: dimProject } });
+        edges.push({
+          id: `pr${r.id}`,
+          source: `p${p.id}`,
+          target: `r${r.id}`,
+          type: "default",
+          className: "glink",
+          style: { stroke: "var(--line)", strokeDasharray: "3 5", opacity: 0.6 },
+        });
       });
-      y += bandH + BAND_GAP;
+      y += blockH + PROJECT_GAP;
     }
 
-    const todayX = (diffDays(first, today()) / 7) * WEEK_PX;
-    nodes.unshift(
-      backdrop({
-        id: "grid",
-        type: "grid",
-        position: { x: LANE_X, y: 0 },
-        data: { weeks, height: y - BAND_GAP + 16, today: todayX >= 0 && todayX <= colsW ? todayX : null, current },
-      }),
-    );
+    const todayX = (diffDays(first, today()) / 7) * COL_W;
+    nodes.unshift({
+      id: "grid",
+      type: "grid",
+      position: { x: LANE_X, y: 0 },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      zIndex: -1,
+      className: "gbackdrop",
+      data: { weeks, height: y - PROJECT_GAP + 30, today: todayX >= 0 && todayX <= colsW ? todayX : null, current },
+    });
 
-    const byId = new Map(ws.activities.map((a) => [a.id, a]));
     for (const d of ws.dependencies) {
       const from = ws.metrics.get(d.from_id);
-      const src = byId.get(d.from_id);
-      const dst = byId.get(d.to_id);
-      // Same or overlapping weeks: go down the column instead of looping around the cards.
-      const vertical = !!src && !!dst && dst.start_week <= src.end_week;
       const late = !!from && ["behind", "blocked"].includes(from.health);
       const color = late ? "var(--bad)" : from?.health === "done" ? "var(--ok)" : "var(--accent)";
+      // Same week (or overlapping): run the arrow down the column instead of looping around.
+      const vertical = (colOf.get(d.to_id) ?? 0) <= (colOf.get(d.from_id) ?? 0);
       edges.push({
         id: `d${d.from_id}-${d.to_id}`,
         source: `a${d.from_id}`,
         target: `a${d.to_id}`,
-        sourceHandle: vertical ? "b" : undefined,
-        targetHandle: vertical ? "t" : undefined,
-        type: "smoothstep",
-        pathOptions: { borderRadius: 14 },
+        sourceHandle: vertical ? "b" : "r",
+        targetHandle: vertical ? "t" : "l",
+        type: "default",
+        className: "gdep",
         animated: from?.health !== "done",
-        markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
-        style: { stroke: color, strokeWidth: 1.8, opacity: 0.85 },
+        zIndex: 1,
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
+        style: { stroke: color, strokeWidth: 2.2 },
       } as Edge);
     }
     return { nodes, edges, objects: ws.projects.length };
   }, [ws, repos, query, healthFilter]);
+
+  // Neighbourhood highlight: hovering (or selecting) a node lights up its links and fades the rest.
+  const focusId = hot ?? (sel ? `${SEL_PREFIX[sel.kind]}${sel.id}` : null);
+  const view = useMemo(() => {
+    if (!focusId || !nodes.some((n) => n.id === focusId)) return { nodes, edges };
+    const near = new Set([focusId]);
+    const lit = new Set<string>();
+    for (const e of edges) {
+      if (e.source === focusId || e.target === focusId) {
+        near.add(e.source);
+        near.add(e.target);
+        lit.add(e.id);
+      }
+    }
+    return {
+      nodes: nodes.map((n) => (n.type === "grid" || near.has(n.id) ? n : { ...n, className: "gfade" })),
+      edges: edges.map((e) =>
+        lit.has(e.id)
+          ? { ...e, className: `${e.className ?? ""} is-lit`, style: { ...e.style, opacity: 1, strokeWidth: (Number(e.style?.strokeWidth) || 1.4) + 0.8 } }
+          : { ...e, style: { ...e.style, opacity: 0.06 } },
+      ),
+    };
+  }, [nodes, edges, focusId]);
 
   if (!ws) return null;
 
@@ -327,7 +352,7 @@ export default function Graph() {
             ))}
           </select>
           <span className="faint" style={{ fontSize: 12.5 }}>
-            columns = weeks · rows = projects · arrows = dependencies
+            lines = belongs to · arrows = depends on · hover to trace
           </span>
         </div>
         {objects === 0 && (
@@ -348,8 +373,8 @@ export default function Graph() {
         )}
         <ReactFlow
           key={nodes.length}
-          nodes={nodes}
-          edges={edges}
+          nodes={view.nodes}
+          edges={view.edges}
           nodeTypes={nodeTypes}
           colorMode="dark"
           fitView
@@ -362,6 +387,7 @@ export default function Graph() {
           }}
           onPaneClick={() => setSel(null)}
           onNodeMouseEnter={(e, n) => {
+            if (n.type !== "grid") setHot(n.id);
             if (n.type !== "activity" || !box.current) return;
             keepHover();
             const el = (e.target as Element).closest(".react-flow__node") ?? (e.target as Element);
@@ -372,7 +398,10 @@ export default function Graph() {
             const top = Math.min(Math.max(8, r.top - c.top - 10), Math.max(8, c.height - Math.min(HOVER_MAX_H, c.height - 16) - 8));
             setHover({ id: Number(n.id.slice(1)), left, top });
           }}
-          onNodeMouseLeave={() => dropHover()}
+          onNodeMouseLeave={() => {
+            setHot(null);
+            dropHover();
+          }}
           onMoveStart={() => dropHover(0)}
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--grid-dot)" />
