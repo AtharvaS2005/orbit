@@ -10,14 +10,15 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { Plus, Waypoints } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowUpRight, Plus, Timer, Waypoints } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDialogs } from "../components/dialogs";
+import { ResourceList } from "../components/Resources";
 import { Dot, HealthPill, ProgressBar, StatusPill } from "../components/ui";
-import { listRepos } from "../db/repo";
+import { listRepos, listResources } from "../db/repo";
 import { activityKey, type ActivityRow, type Project, type Repo } from "../db/types";
-import { diffDays, fmtShort, fmtSpan } from "../lib/dates";
+import { diffDays, fmtShort, fmtSpan, weekStart, weeksBetween } from "../lib/dates";
 import { HEALTH_COLOR, HEALTH_LABEL, fmtHours, fmtPct, fmtSigned, type ActivityMetrics, type Health, type ProjectRollup } from "../lib/metrics";
 import { useData } from "../lib/useData";
 import { useWorkspace, type Workspace } from "../lib/workspace";
@@ -96,6 +97,15 @@ export default function Graph() {
   const [sel, setSel] = useState<Selection>(null);
   const [query, setQuery] = useState("");
   const [healthFilter, setHealthFilter] = useState<Health | "">("");
+  const [hover, setHover] = useState<{ id: number; left: number; top: number } | null>(null);
+  const hideTimer = useRef<number>();
+  const box = useRef<HTMLDivElement>(null);
+  const keepHover = () => window.clearTimeout(hideTimer.current);
+  const dropHover = (delay = 220) => {
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => setHover(null), delay);
+  };
+  useEffect(() => () => window.clearTimeout(hideTimer.current), []);
 
   const { nodes, edges } = useMemo(() => {
     if (!ws) return { nodes: [] as Node[], edges: [] as Edge[] };
@@ -176,7 +186,7 @@ export default function Graph() {
 
   return (
     <div style={{ display: "flex", height: "100%" }}>
-      <div style={{ flex: 1, position: "relative" }}>
+      <div ref={box} style={{ flex: 1, position: "relative" }}>
         <div className="graph-toolbar">
           <input className="input" placeholder="Filter objects…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 220 }} />
           <select className="input" value={healthFilter} onChange={(e) => setHealthFilter(e.target.value as Health | "")} style={{ width: 150 }}>
@@ -220,10 +230,33 @@ export default function Graph() {
           proOptions={{ hideAttribution: true }}
           onNodeClick={(_, n) => setSel({ kind: n.type as "project" | "activity" | "repo", id: Number(n.id.slice(1)) })}
           onPaneClick={() => setSel(null)}
+          onNodeMouseEnter={(e, n) => {
+            if (n.type !== "activity" || !box.current) return;
+            keepHover();
+            const el = (e.target as Element).closest(".react-flow__node") ?? (e.target as Element);
+            const r = el.getBoundingClientRect();
+            const c = box.current.getBoundingClientRect();
+            const W = HOVER_W + 14;
+            const left = r.right - c.left + W <= c.width ? r.right - c.left + 12 : Math.max(8, r.left - c.left - W);
+            const top = Math.min(Math.max(8, r.top - c.top - 10), Math.max(8, c.height - Math.min(HOVER_MAX_H, c.height - 16) - 8));
+            setHover({ id: Number(n.id.slice(1)), left, top });
+          }}
+          onNodeMouseLeave={() => dropHover()}
+          onMoveStart={() => dropHover(0)}
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--grid-dot)" />
           <Controls showInteractive={false} />
         </ReactFlow>
+        {hover && (
+          <ActivityHoverCard
+            key={hover.id}
+            ws={ws}
+            id={hover.id}
+            style={{ left: hover.left, top: hover.top }}
+            onEnter={keepHover}
+            onLeave={() => dropHover()}
+          />
+        )}
       </div>
       {sel && <Inspector ws={ws} sel={sel} repos={repos ?? []} onSelect={setSel} />}
     </div>
@@ -328,6 +361,7 @@ function Inspector({
             <span className="mono faint">{activityKey(d)}</span> {d.name}
           </LinkRow>
         ))}
+        <ActivityResources id={a.id} />
         <div className="insp-actions">
           <button className="btn primary" onClick={() => nav(`/activities/${a.id}`)}>
             Open activity
@@ -389,5 +423,170 @@ function LinkRow({ children, onClick, health }: { children: React.ReactNode; onC
         →
       </span>
     </button>
+  );
+}
+
+const HOVER_W = 320;
+const HOVER_MAX_H = 520;
+
+/** Resources block for the inspector; renders nothing when the activity has none. */
+function ActivityResources({ id }: { id: number }) {
+  const { data: items = [] } = useData(() => listResources(id), [id]);
+  if (items.length === 0) return null;
+  return (
+    <>
+      <div className="insp-type">Resources · {items.length}</div>
+      <ResourceList items={items} compact />
+    </>
+  );
+}
+
+/** Quick look shown while hovering an activity: health, hours, a weekly mini chart and its resources. */
+function ActivityHoverCard({
+  ws,
+  id,
+  style,
+  onEnter,
+  onLeave,
+}: {
+  ws: Workspace;
+  id: number;
+  style: React.CSSProperties;
+  onEnter: () => void;
+  onLeave: () => void;
+}) {
+  const nav = useNavigate();
+  const { logWork } = useDialogs();
+  const { data: resources } = useData(() => listResources(id), [id]);
+  const a = ws.activities.find((x) => x.id === id);
+  const weeks = useMemo(() => {
+    if (!a) return [];
+    const last = [a.end_week, weekStart()].sort()[1];
+    return weeksBetween(a.start_week, last)
+      .slice(-8)
+      .map((w) => ({
+        w,
+        planned: ws.allocations.find((x) => x.activity_id === a.id && x.week_start === w)?.planned_hours ?? 0,
+        actual: ws.logs.filter((l) => l.activity_id === a.id && weekStart(l.date) === w).reduce((s, l) => s + l.hours, 0),
+      }));
+  }, [ws, a]);
+  if (!a) return null;
+  const m = ws.metrics.get(a.id)!;
+  const progress = a.status === "done" ? 100 : a.progress;
+  const peak = Math.max(1, ...weeks.flatMap((x) => [x.planned, x.actual]));
+  const cur = weekStart();
+  const chartW = HOVER_W - 34;
+  const colW = chartW / Math.max(weeks.length, 1);
+  const lastLog = ws.logs.find((l) => l.activity_id === a.id);
+  const shown = (resources ?? []).slice(0, 5);
+
+  return (
+    <div className="hovercard" style={{ ...style, width: HOVER_W, maxHeight: `min(${HOVER_MAX_H}px, calc(100% - 16px))` }} onMouseEnter={onEnter} onMouseLeave={onLeave}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span className="mono faint" style={{ fontSize: 12 }}>
+          {activityKey(a)}
+        </span>
+        <span style={{ marginLeft: "auto" }}>
+          <HealthPill health={m.health} />
+        </span>
+      </div>
+      <div className="hc-title">{a.name}</div>
+      <div className="faint mono" style={{ fontSize: 12, marginBottom: 8 }}>
+        {fmtSpan(a.start_week, a.end_week)}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ flex: 1 }}>
+          <ProgressBar value={progress} color={a.project_color} />
+        </div>
+        <span className="mono" style={{ fontSize: 13 }}>
+          {progress}%
+        </span>
+      </div>
+
+      <div className="hc-stats">
+        <div>
+          <span>This week</span>
+          <b className="mono">
+            {fmtHours(m.actualThisWeek)} / {fmtHours(m.plannedThisWeek)}
+          </b>
+        </div>
+        <div>
+          <span>To date</span>
+          <b className="mono">
+            {fmtHours(m.actualToDate)} / {fmtHours(m.plannedToDate)}
+          </b>
+        </div>
+        <div>
+          <span>Variance</span>
+          <b className="mono" style={{ color: m.variance < -1 ? "var(--bad)" : undefined }}>
+            {fmtSigned(m.variance)}
+          </b>
+        </div>
+        <div>
+          <span>Projected end</span>
+          <b className="mono" style={{ color: m.slipWeeks > 0 ? "var(--bad)" : undefined }}>
+            {m.projectedEnd ? `${fmtShort(m.projectedEnd)}${m.slipWeeks > 0 ? ` +${m.slipWeeks}w` : ""}` : "—"}
+          </b>
+        </div>
+      </div>
+
+      {weeks.length > 0 && (
+        <div>
+          <svg width={chartW} height={58} className="hc-chart" role="img" aria-label="Planned and logged hours per week">
+            {weeks.map((x, i) => {
+              const h = (v: number) => (v / peak) * 40;
+              const bw = Math.min(14, colW * 0.3);
+              const x0 = i * colW + colW / 2 - bw - 1;
+              return (
+                <g key={x.w}>
+                  <title>{`Week of ${fmtShort(x.w)}: ${fmtHours(x.actual)} logged / ${fmtHours(x.planned)} planned`}</title>
+                  <rect x={x0} y={44 - h(x.planned)} width={bw} height={h(x.planned)} rx={2} fill="var(--chart-planned)" />
+                  <rect x={x0 + bw + 2} y={44 - h(x.actual)} width={bw} height={h(x.actual)} rx={2} fill={a.project_color} />
+                  <text x={i * colW + colW / 2} y={56} textAnchor="middle" fontSize={10} fill={x.w === cur ? "var(--text)" : "var(--text-faint)"}>
+                    {fmtShort(x.w)}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+          <div className="hc-legend">
+            <span>
+              <i style={{ background: "var(--chart-planned)" }} /> planned
+            </span>
+            <span>
+              <i style={{ background: a.project_color }} /> logged
+            </span>
+            {lastLog && <span style={{ marginLeft: "auto" }}>last log {fmtShort(lastLog.date)}</span>}
+          </div>
+        </div>
+      )}
+
+      <div className="insp-type" style={{ margin: "12px 0 2px" }}>
+        Resources{resources && resources.length > 0 ? ` · ${resources.length}` : ""}
+      </div>
+      {resources && resources.length > 0 ? (
+        <>
+          <ResourceList items={shown} compact />
+          {resources.length > shown.length && (
+            <button className="btn ghost sm" onClick={() => nav(`/activities/${a.id}`)}>
+              +{resources.length - shown.length} more
+            </button>
+          )}
+        </>
+      ) : (
+        <div className="faint" style={{ fontSize: 12.5 }}>
+          None yet. Add links and files on the activity page.
+        </div>
+      )}
+
+      <div className="hc-actions">
+        <button className="btn primary sm" onClick={() => nav(`/activities/${a.id}`)}>
+          <ArrowUpRight size={14} /> Open
+        </button>
+        <button className="btn sm" onClick={() => logWork(a.id)}>
+          <Timer size={14} /> Log work
+        </button>
+      </div>
+    </div>
   );
 }

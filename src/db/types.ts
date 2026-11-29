@@ -80,7 +80,7 @@ export interface Commit {
   activity_id: number | null;
 }
 
-export type ResourceKind = "book" | "video" | "repo" | "notebook" | "paper" | "link";
+export type ResourceKind = "book" | "video" | "repo" | "notebook" | "paper" | "link" | "file" | "folder";
 
 export interface Resource {
   id: number;
