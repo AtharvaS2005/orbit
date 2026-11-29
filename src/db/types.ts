@@ -80,6 +80,17 @@ export interface Commit {
   activity_id: number | null;
 }
 
+export type ResourceKind = "book" | "video" | "repo" | "notebook" | "paper" | "link";
+
+export interface Resource {
+  id: number;
+  activity_id: number;
+  title: string;
+  url: string;
+  kind: ResourceKind;
+  created_at: string;
+}
+
 export interface Contribution {
   date: string;
   count: number;

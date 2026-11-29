@@ -2,11 +2,13 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useDialogs } from "../components/dialogs";
+import { ResourcesPanel } from "../components/Resources";
 import { Dot, Empty, HealthPill, Kpi, ProgressBar, StatusPill } from "../components/ui";
 import { addDependency, deleteLog, listCommits, removeDependency, setActivityStatus } from "../db/repo";
 import { activityKey } from "../db/types";
 import { fmtShort, fmtSpan, weekStart, weeksBetween } from "../lib/dates";
 import { HEALTH_COLOR, fmtHours, fmtPct, fmtSigned } from "../lib/metrics";
+import { openExternal } from "../lib/links";
 import { useData } from "../lib/useData";
 import { useWorkspace } from "../lib/workspace";
 
@@ -177,6 +179,8 @@ export default function ActivityDetail() {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <ResourcesPanel activityId={a.id} />
+
           <div className="panel">
             <div className="panel-head">
               <h3>Dependencies</h3>
@@ -234,7 +238,13 @@ export default function ActivityDetail() {
                   {commits.map((c) => (
                     <tr key={c.sha}>
                       <td className="mono">
-                        <a href={c.url} target="_blank" rel="noreferrer">
+                        <a
+                          href={c.url}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            void openExternal(c.url);
+                          }}
+                        >
                           {c.sha.slice(0, 7)}
                         </a>
                       </td>

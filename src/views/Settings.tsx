@@ -4,7 +4,7 @@ import { db } from "../db";
 import { isTauri } from "../db/driver";
 import { resetAll } from "../db/repo";
 
-const TABLES = ["projects", "activities", "allocations", "work_logs", "dependencies", "repos", "commits", "contributions"];
+const TABLES = ["projects", "activities", "allocations", "work_logs", "dependencies", "resources", "repos", "commits", "contributions"];
 
 export default function Settings() {
   const { toast } = useDialogs();

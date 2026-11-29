@@ -90,4 +90,20 @@ CREATE INDEX idx_logs_activity ON work_logs(activity_id);
 CREATE INDEX idx_commits_date ON commits(date);
 `,
   },
+  {
+    version: 2,
+    name: "activity resources",
+    sql: `
+CREATE TABLE resources (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL DEFAULT '',
+  url         TEXT NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'link',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX idx_resources_activity ON resources(activity_id);
+`,
+  },
 ];

@@ -10,6 +10,8 @@ import type {
   Project,
   ProjectStatus,
   Repo,
+  Resource,
+  ResourceKind,
   WorkLogRow,
 } from "./types";
 import { addWeeks, weeksBetween } from "../lib/dates";
@@ -235,6 +237,22 @@ export async function removeDependency(fromId: number, toId: number): Promise<vo
   await write(async () => (await db()).execute("DELETE FROM dependencies WHERE from_id = ? AND to_id = ?", [fromId, toId]));
 }
 
+// ---------- Resources (links attached to an activity) ----------
+
+export async function listResources(activityId: number): Promise<Resource[]> {
+  return (await db()).select<Resource>("SELECT * FROM resources WHERE activity_id = ? ORDER BY id", [activityId]);
+}
+
+export async function addResource(activityId: number, url: string, title: string, kind: ResourceKind): Promise<void> {
+  await write(async () =>
+    (await db()).execute("INSERT INTO resources (activity_id, url, title, kind) VALUES (?, ?, ?, ?)", [activityId, url, title, kind]),
+  );
+}
+
+export async function removeResource(id: number): Promise<void> {
+  await write(async () => (await db()).execute("DELETE FROM resources WHERE id = ?", [id]));
+}
+
 // ---------- GitHub data ----------
 
 export async function listRepos(): Promise<Repo[]> {
@@ -323,7 +341,7 @@ export async function setSetting(key: string, value: string): Promise<void> {
 /** Delete every project, plan, log and synced GitHub row (the token lives in the OS keychain). */
 export async function resetAll(): Promise<void> {
   const d = await db();
-  for (const t of ["commits", "contributions", "repos", "dependencies", "work_logs", "allocations", "activities", "projects", "settings"]) {
+  for (const t of ["resources", "commits", "contributions", "repos", "dependencies", "work_logs", "allocations", "activities", "projects", "settings"]) {
     await d.execute(`DELETE FROM ${t}`);
   }
   notifyChange();

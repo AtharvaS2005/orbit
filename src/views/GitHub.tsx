@@ -12,6 +12,7 @@ import { deleteSecret, getSecret, setSecret } from "../lib/secrets";
 import { useData } from "../lib/useData";
 import { useWorkspace } from "../lib/workspace";
 import { CHART_THEME } from "./ActivityDetail";
+import { openExternal } from "../lib/links";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -247,7 +248,13 @@ export default function GitHub() {
                   {commits.map((c) => (
                     <tr key={c.sha}>
                       <td className="mono" style={{ width: 70 }}>
-                        <a href={c.url} target="_blank" rel="noreferrer">
+                        <a
+                          href={c.url}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            void openExternal(c.url);
+                          }}
+                        >
                           {c.sha.slice(0, 7)}
                         </a>
                       </td>
