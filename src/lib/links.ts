@@ -5,12 +5,26 @@ import type { ResourceKind } from "../db/types";
 export const LOCAL_KINDS: ResourceKind[] = ["file", "folder"];
 export const isLocal = (kind: ResourceKind) => LOCAL_KINDS.includes(kind);
 
-/** Never launched from a saved link: opening these would run a program. Mirrors the deny list in capabilities. */
-const RUNNABLE = /\.(exe|com|bat|cmd|msi|msp|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|cpl|reg|lnk|url|jar)$/i;
+/** Never launched from a saved link: opening these would run a program. Mirrors BLOCKED_EXTENSIONS in src-tauri/src/files.rs. */
+const RUNNABLE =
+  /\.(exe|com|scr|pif|msi|msp|mst|appx|appxbundle|msix|msixbundle|application|appref-ms|gadget|cpl|msc|dll|ocx|sys|drv|jar|bat|cmd|ps1|psm1|psd1|ps1xml|psc1|vbs|vbe|js|jse|wsf|wsh|ws|hta|py|pyw|pyz|pyc|rb|pl|sh|lnk|url|website|scf|shb|shs|settingcontent-ms|library-ms|search-ms|searchconnector-ms|reg|inf|ins|isp|diagcab|chm|hlp|theme|themepack|iso|img|vhd|vhdx|xll|xlam|ppam|wll)$/i;
 export const isRunnable = (path: string) => RUNNABLE.test(path);
 
+/** Returns the URL only if it is an http(s) link; anything else (javascript:, file:, data:…) is dropped. */
+export function safeWebUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Open a web link in the user's default browser (the desktop webview cannot follow target=_blank). */
-export async function openExternal(url: string): Promise<void> {
+export async function openExternal(raw: string): Promise<void> {
+  const url = safeWebUrl(raw);
+  if (!url) throw new Error("Only http and https links can be opened");
   if (isTauri()) {
     const { openUrl } = await import("@tauri-apps/plugin-opener");
     await openUrl(url);
@@ -19,19 +33,23 @@ export async function openExternal(url: string): Promise<void> {
   }
 }
 
-/** Open a local file with its default app, or a folder in File Explorer. */
+/**
+ * Open a local file with its default app, or a folder in File Explorer.
+ * The Rust side (src-tauri/src/files.rs) re-checks the path: local drives only,
+ * must exist, and programs/scripts/shortcuts are refused.
+ */
 export async function openLocal(path: string): Promise<void> {
   if (!isTauri()) throw new Error("Local files can only be opened from the desktop app");
-  if (isRunnable(path)) throw new Error("Programs and scripts can't be launched from Orbit; use Show in folder");
-  const { openPath } = await import("@tauri-apps/plugin-opener");
-  await openPath(path);
+  if (isRunnable(path)) throw new Error("Programs, scripts and shortcuts can't be launched from Orbit. Use \"Show in folder\" instead.");
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("open_local_path", { path });
 }
 
-/** Open File Explorer with the item selected. */
+/** Open File Explorer with the item selected (never runs anything). */
 export async function revealLocal(path: string): Promise<void> {
   if (!isTauri()) throw new Error("Local files can only be opened from the desktop app");
-  const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
-  await revealItemInDir(path);
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("reveal_local_path", { path });
 }
 
 /** Native picker for a file or folder; resolves to null if cancelled. */
@@ -58,7 +76,7 @@ export function parseTarget(raw: string): ParsedTarget | null {
       return null;
     }
   }
-  if (/^[a-zA-Z]:[\\/]/.test(s) || /^\\\\[^\\]+\\[^\\]+/.test(s)) {
+  if (/^[a-zA-Z]:[\\/]/.test(s)) {
     let v = s.replace(/\//g, "\\");
     if (v.length > 3) v = v.replace(/\\+$/, ""); // keep "C:\" but drop a trailing slash elsewhere
     return { kind: "local", value: v };

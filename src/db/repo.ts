@@ -243,7 +243,12 @@ export async function listResources(activityId: number): Promise<Resource[]> {
   return (await db()).select<Resource>("SELECT * FROM resources WHERE activity_id = ? ORDER BY id", [activityId]);
 }
 
+const RESOURCE_KINDS: ResourceKind[] = ["book", "video", "repo", "notebook", "paper", "link", "file", "folder"];
+
 export async function addResource(activityId: number, url: string, title: string, kind: ResourceKind): Promise<void> {
+  if (!url || url.length > 2048) throw new Error("Link or path is empty or too long");
+  if (!RESOURCE_KINDS.includes(kind)) throw new Error(`Unknown resource type "${kind}"`);
+  title = title.slice(0, 200);
   await write(async () =>
     (await db()).execute("INSERT INTO resources (activity_id, url, title, kind) VALUES (?, ?, ?, ?)", [activityId, url, title, kind]),
   );
@@ -259,7 +264,11 @@ export async function listRepos(): Promise<Repo[]> {
   return (await db()).select<Repo>("SELECT * FROM repos ORDER BY full_name");
 }
 
+/** GitHub "owner/name": letters, digits, - _ . only, and no "." or ".." segments. */
+export const REPO_NAME = /^(?!\.{1,2}\/)[A-Za-z0-9-]{1,39}\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
+
 export async function addRepo(fullName: string, projectId: number | null): Promise<void> {
+  if (!REPO_NAME.test(fullName.trim())) throw new Error(`"${fullName}" isn't a GitHub repository name (owner/name)`);
   await write(async () =>
     (await db()).execute(
       "INSERT INTO repos (full_name, project_id) VALUES (?, ?) ON CONFLICT (full_name) DO UPDATE SET project_id = excluded.project_id",

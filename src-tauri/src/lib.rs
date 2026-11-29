@@ -1,3 +1,4 @@
+mod files;
 mod secrets;
 
 pub fn run() {
@@ -8,7 +9,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             secrets::set_secret,
             secrets::get_secret,
-            secrets::delete_secret
+            secrets::delete_secret,
+            files::open_local_path,
+            files::reveal_local_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running Orbit");

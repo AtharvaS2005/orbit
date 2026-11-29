@@ -1,4 +1,4 @@
-import { listActivities, listRepos, markRepoSynced, replaceContributions, setSetting, upsertCommits } from "../db/repo";
+import { REPO_NAME, listActivities, listRepos, markRepoSynced, replaceContributions, setSetting, upsertCommits } from "../db/repo";
 import { activityKey, type Commit, type Contribution } from "../db/types";
 import { addDays, today } from "./dates";
 
@@ -132,12 +132,13 @@ export async function syncGithub(token: string, onProgress?: (msg: string) => vo
   const repos = await listRepos();
   const since = `${addDays(to, -180)}T00:00:00Z`;
   for (const r of repos) {
+    if (!REPO_NAME.test(r.full_name)) continue; // never put an unexpected name into an authenticated request
     onProgress?.(`Fetching commits for ${r.full_name}…`);
     const commits: Commit[] = [];
     for (let page = 1; page <= 3; page++) {
       const batch = await rest<RestCommit[]>(
         token,
-        `/repos/${r.full_name}/commits?since=${since}&per_page=100&page=${page}`,
+        `/repos/${r.full_name.split("/").map(encodeURIComponent).join("/")}/commits?since=${encodeURIComponent(since)}&per_page=100&page=${page}`,
       );
       // Filter client-side: the API's author= filter lags behind for recent commits.
       for (const x of batch.filter((b) => b.author?.login?.toLowerCase() === d.viewer.login.toLowerCase())) {

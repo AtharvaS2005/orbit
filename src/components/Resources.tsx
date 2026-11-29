@@ -134,7 +134,7 @@ export function ResourcesPanel({ activityId }: { activityId: number }) {
           </div>
           {target.trim() && !parsed && (
             <div style={{ color: "var(--bad)", fontSize: 13 }}>
-              That isn't a web link or a full path. Paths start with a drive letter, like C:\.
+              That isn't a web link or a full path on this PC. Paths start with a drive letter, like C:\.
             </div>
           )}
           {local && !desktop && <div className="faint" style={{ fontSize: 13 }}>Local files open only from the desktop app.</div>}
@@ -163,7 +163,7 @@ export function ResourceList({ items, onRemove, compact }: { items: Resource[]; 
   const { toast } = useDialogs();
   const open = (url: string, k: ResourceKind) =>
     (isLocal(k) ? openLocal(url) : openExternal(url)).catch((e) =>
-      toast(isLocal(k) ? `Couldn't open it: ${errText(e)}. Was it moved or renamed?` : "Couldn't open the link"),
+      toast(isLocal(k) ? errText(e) : `Couldn't open the link: ${errText(e)}`),
     );
   const reveal = (path: string) => revealLocal(path).catch((e) => toast(`Couldn't show it: ${errText(e)}`));
   return (

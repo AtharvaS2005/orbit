@@ -4,7 +4,7 @@ import { Heatmap } from "../components/Heatmap";
 import { useDialogs } from "../components/dialogs";
 import { Empty, Kpi } from "../components/ui";
 import { isTauri } from "../db/driver";
-import { addRepo, getSetting, linkCommit, listCommits, listContributions, listRepos, removeRepo } from "../db/repo";
+import { REPO_NAME, addRepo, getSetting, linkCommit, listCommits, listContributions, listRepos, removeRepo } from "../db/repo";
 import { activityKey } from "../db/types";
 import { fmtShort } from "../lib/dates";
 import { LEVEL_BANDS, TOKEN_KEY, contributionStats, fetchViewer, levelFor, syncGithub, type GithubSummary } from "../lib/github";
@@ -12,7 +12,7 @@ import { deleteSecret, getSecret, setSecret } from "../lib/secrets";
 import { useData } from "../lib/useData";
 import { useWorkspace } from "../lib/workspace";
 import { CHART_THEME } from "./ActivityDetail";
-import { openExternal } from "../lib/links";
+import { openExternal, safeWebUrl } from "../lib/links";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -249,10 +249,10 @@ export default function GitHub() {
                     <tr key={c.sha}>
                       <td className="mono" style={{ width: 70 }}>
                         <a
-                          href={c.url}
+                          href={safeWebUrl(c.url) ?? undefined}
                           onClick={(e) => {
                             e.preventDefault();
-                            void openExternal(c.url);
+                            void openExternal(c.url).catch(() => undefined);
                           }}
                         >
                           {c.sha.slice(0, 7)}
@@ -315,7 +315,7 @@ export default function GitHub() {
                 </select>
                 <button
                   className="btn"
-                  disabled={!/^[\w.-]+\/[\w.-]+$/.test(repoInput.trim())}
+                  disabled={!REPO_NAME.test(repoInput.trim())}
                   onClick={async () => {
                     await addRepo(repoInput.trim(), repoProject || null);
                     setRepoInput("");

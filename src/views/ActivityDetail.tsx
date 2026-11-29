@@ -8,7 +8,7 @@ import { addDependency, deleteLog, listCommits, removeDependency, setActivitySta
 import { activityKey } from "../db/types";
 import { fmtShort, fmtSpan, weekStart, weeksBetween } from "../lib/dates";
 import { HEALTH_COLOR, fmtHours, fmtPct, fmtSigned } from "../lib/metrics";
-import { openExternal } from "../lib/links";
+import { openExternal, safeWebUrl } from "../lib/links";
 import { useData } from "../lib/useData";
 import { useWorkspace } from "../lib/workspace";
 
@@ -239,10 +239,10 @@ export default function ActivityDetail() {
                     <tr key={c.sha}>
                       <td className="mono">
                         <a
-                          href={c.url}
+                          href={safeWebUrl(c.url) ?? undefined}
                           onClick={(e) => {
                             e.preventDefault();
-                            void openExternal(c.url);
+                            void openExternal(c.url).catch(() => undefined);
                           }}
                         >
                           {c.sha.slice(0, 7)}
