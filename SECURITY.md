@@ -1,8 +1,8 @@
 # Security
 
 Orbit is a local-first desktop app: your data stays in a SQLite file on your PC
-(`%APPDATA%\com.atharvas.orbit\orbit.db`), and the only network service it talks to is
-the GitHub API, and only after you connect a token.
+(`%APPDATA%\com.atharvas.orbit\orbit.db`). The only network service it talks to is
+the GitHub API, and only after you connect a token. The assistant uses Ollama on this PC.
 
 ## Security audit, Nov 29, 2026
 
@@ -40,6 +40,12 @@ the GitHub API, and only after you connect a token.
 - **The token never touches the database or the backup.** It lives in Windows Credential
   Manager, is only sent to `https://api.github.com`, and the JSON backup leaves out the
   `settings` table.
+- **The assistant runs on a local model.** Chat goes through the `llm_chat` Rust command
+  (`src-tauri/src/llm.rs`) to Ollama at the fixed address `127.0.0.1:11434`, with redirects
+  and proxies off and only the chat fields forwarded, so the webview can't use it to reach
+  another host or Ollama's model-management endpoints. Your data never leaves the PC.
+  Anything the assistant would change (logging work, changing a status) needs your OK in a
+  confirmation card first.
 - **Release builds** have no developer tools and no console window, and the frontend is
   bundled (no remote code is loaded).
 

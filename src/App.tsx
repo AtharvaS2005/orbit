@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Assistant } from "./components/Assistant";
 import { CommandPalette } from "./components/CommandPalette";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DialogProvider, useDialogs } from "./components/dialogs";
@@ -228,6 +229,7 @@ function AtlasShell({ ws, path, openPalette, logWork, newProject, children }: Ch
         <span className="week-chip">W/C {weekLabel()}</span>
       </div>
       <main className="main">{children}</main>
+      <Assistant />
     </div>
   );
 }

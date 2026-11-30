@@ -14,7 +14,7 @@ export interface Workspace {
   rollups: Map<number, ProjectRollup>;
 }
 
-async function loadWorkspace() {
+export async function loadWorkspace() {
   const [projects, activities, allocations, logs, dependencies] = await Promise.all([
     listProjects(),
     listActivities(),
@@ -45,4 +45,19 @@ export function useWorkspace(): Workspace | undefined {
     }
     return { ...data, metrics, rollups };
   }, [data]);
+}
+
+/** One-off snapshot with metrics (for code outside React, e.g. the assistant's tools). */
+export async function snapshotWorkspace(): Promise<Workspace> {
+  return computeWorkspace(await loadWorkspace());
+}
+
+function computeWorkspace(data: Awaited<ReturnType<typeof loadWorkspace>>): Workspace {
+  const metrics = new Map<number, ActivityMetrics>();
+  for (const a of data.activities) metrics.set(a.id, activityMetrics(a, data.allocations, data.logs));
+  const rollups = new Map<number, ProjectRollup>();
+  for (const p of data.projects) {
+    rollups.set(p.id, projectRollup(data.activities.filter((a) => a.project_id === p.id), data.allocations, data.logs));
+  }
+  return { ...data, metrics, rollups };
 }

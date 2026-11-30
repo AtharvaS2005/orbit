@@ -1,0 +1,434 @@
+/**
+ * Orbit assistant: a local LLM (via Ollama) with tools over the user's Orbit data.
+ * Reads run freely; anything that changes data goes through `confirm` first.
+ */
+import { isTauri } from "../db/driver";
+import { addLog, getSetting, listResources, setActivityStatus, setSetting } from "../db/repo";
+import { activityKey, type ActivityRow, type ActivityStatus } from "../db/types";
+import { addDays, addWeeks, fmtShort, fmtSpan, today, weekStart } from "./dates";
+import { finishText, HEALTH_LABEL } from "./metrics";
+import { openExternal, openLocal, isLocal } from "./links";
+import { snapshotWorkspace, type Workspace } from "./workspace";
+
+// ---------- Ollama bridge ----------
+
+export interface LocalModel {
+  name: string;
+  size: number;
+  capabilities: string[];
+  details?: { parameter_size?: string; family?: string };
+}
+export interface LlmStatus {
+  running: boolean;
+  models: LocalModel[];
+}
+
+const OLLAMA_DEV = "http://127.0.0.1:11434";
+
+export async function llmStatus(): Promise<LlmStatus> {
+  if (isTauri()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<LlmStatus>("llm_status");
+  }
+  // Browser dev mode: talk to Ollama directly.
+  try {
+    const tags = await (await fetch(`${OLLAMA_DEV}/api/tags`)).json();
+    const models: LocalModel[] = await Promise.all(
+      (tags.models ?? []).map(async (m: LocalModel) => {
+        const show = await (await fetch(`${OLLAMA_DEV}/api/show`, { method: "POST", body: JSON.stringify({ model: m.name }) })).json();
+        return { ...m, capabilities: show.capabilities ?? [] };
+      }),
+    );
+    return { running: true, models };
+  } catch {
+    return { running: false, models: [] };
+  }
+}
+
+export interface ToolCall {
+  function: { name: string; arguments: Record<string, unknown> | string };
+}
+export interface ChatMessage {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string;
+  images?: string[];
+  tool_calls?: ToolCall[];
+  tool_name?: string;
+}
+
+async function llmChat(request: Record<string, unknown>): Promise<{ message: ChatMessage }> {
+  if (isTauri()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke("llm_chat", { request });
+  }
+  const res = await fetch(`${OLLAMA_DEV}/api/chat`, { method: "POST", body: JSON.stringify({ ...request, stream: false }) });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`Ollama: ${body.error ?? res.statusText}`);
+  return body;
+}
+
+// ---------- Model choice ----------
+
+const CHAT_PREFERENCE = [/^qwen3:/, /^qwen2\.5:7b/, /^llama3\.1/, /^qwen2\.5:/];
+const VISION_PREFERENCE = [/^qwen2\.5vl/, /vl/, /llava/];
+
+const pick = (models: LocalModel[], prefs: RegExp[]) => {
+  for (const re of prefs) {
+    const hit = models.filter((m) => re.test(m.name)).sort((a, b) => b.size - a.size)[0];
+    if (hit) return hit.name;
+  }
+  return models.sort((a, b) => b.size - a.size)[0]?.name ?? "";
+};
+
+/** Best installed tool-calling model and vision model, unless the user picked others. */
+export async function chooseModels(status: LlmStatus): Promise<{ chat: string; vision: string }> {
+  const toolModels = status.models.filter((m) => m.capabilities.includes("tools"));
+  const visionModels = status.models.filter((m) => m.capabilities.includes("vision"));
+  const savedChat = await getSetting("assistant_model");
+  const savedVision = await getSetting("assistant_vision_model");
+  return {
+    chat: toolModels.some((m) => m.name === savedChat) ? savedChat! : pick(toolModels, CHAT_PREFERENCE),
+    vision: visionModels.some((m) => m.name === savedVision) ? savedVision! : pick(visionModels, VISION_PREFERENCE),
+  };
+}
+export const saveModel = (kind: "chat" | "vision", name: string) =>
+  setSetting(kind === "chat" ? "assistant_model" : "assistant_vision_model", name);
+
+// ---------- Tools ----------
+
+type Json = Record<string, unknown>;
+const fn = (name: string, description: string, properties: Json = {}, required: string[] = []) => ({
+  type: "function",
+  function: { name, description, parameters: { type: "object", properties, required } },
+});
+
+const TOOLS = [
+  fn("get_overview", "Today's snapshot: every project's health, speed, efficiency and predicted finish, plus this week's activities and anything behind or blocked. Call this first for questions like 'what should I do', 'how am I doing'."),
+  fn(
+    "find_activities",
+    "Search activities. All filters are optional.",
+    {
+      query: { type: "string", description: "Words from the name or description, or a key like AML-3" },
+      project: { type: "string", description: "Project code or name" },
+      status: { type: "string", enum: ["todo", "active", "blocked", "done", "open"], description: "'open' = not done" },
+      when: { type: "string", enum: ["this_week", "next_week", "past", "future", "any"] },
+    },
+  ),
+  fn("get_activity", "Full details of one activity: dates, hours, health, dependencies, resources and recent work log.", { key: { type: "string", description: "Activity key like AML-3, or its name" } }, ["key"]),
+  fn(
+    "get_work_log",
+    "Work logged over the last N days, with totals per day and per activity.",
+    { days: { type: "number", description: "How many days back (default 7)" }, key: { type: "string", description: "Only this activity (optional)" } },
+  ),
+  fn(
+    "log_work",
+    "Record hours worked on an activity. Set finished=true only if the user says this session finished the activity. The app asks the user to confirm.",
+    {
+      key: { type: "string", description: "Activity key like AML-3" },
+      hours: { type: "number" },
+      date: { type: "string", description: "YYYY-MM-DD, default today" },
+      note: { type: "string", description: "What was done" },
+      finished: { type: "boolean" },
+    },
+    ["key", "hours"],
+  ),
+  fn(
+    "set_status",
+    "Change an activity's status. The app asks the user to confirm.",
+    { key: { type: "string" }, status: { type: "string", enum: ["todo", "active", "blocked", "done"] } },
+    ["key", "status"],
+  ),
+  fn(
+    "open_resource",
+    "Open a resource (link, book, video, local file or folder) attached to an activity.",
+    { key: { type: "string" }, title: { type: "string", description: "Part of the resource title; omit to open the first one" } },
+    ["key"],
+  ),
+  fn("show_activity", "Navigate the app to an activity's page.", { key: { type: "string" } }, ["key"]),
+];
+
+/** Tools that change data or open things need the user's OK. */
+export const NEEDS_CONFIRM = new Set(["log_work", "set_status"]);
+
+export interface ToolContext {
+  navigate: (path: string) => void;
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+function resolve(ws: Workspace, raw: unknown): ActivityRow {
+  const q = String(raw ?? "").trim();
+  if (!q) throw new Error("Which activity? Give its key, like AML-3.");
+  const m = q.match(/^([a-z][a-z0-9]*)[\s-]*(\d+)$/i);
+  if (m) {
+    const hit = ws.activities.find((a) => a.project_code.toLowerCase() === m[1].toLowerCase() && a.seq === Number(m[2]));
+    if (hit) return hit;
+  }
+  const lower = q.toLowerCase();
+  const byName = ws.activities.filter((a) => a.name.toLowerCase().includes(lower));
+  if (byName.length === 1) return byName[0];
+  if (byName.length > 1) throw new Error(`"${q}" matches ${byName.map((a) => activityKey(a)).join(", ")}. Which one?`);
+  throw new Error(`No activity matches "${q}".`);
+}
+
+function brief(ws: Workspace, a: ActivityRow) {
+  const m = ws.metrics.get(a.id)!;
+  return {
+    key: activityKey(a),
+    name: a.name,
+    status: a.status,
+    health: HEALTH_LABEL[m.health],
+    window: fmtSpan(a.start_week, a.end_week),
+    logged_h: r1(m.actualToDate),
+    planned_h: r1(m.plannedTotal),
+    this_week: `${r1(m.actualThisWeek)}/${r1(m.plannedThisWeek)}h`,
+  };
+}
+
+const READ_TOOLS: Record<string, (ws: Workspace, args: Json) => Promise<unknown> | unknown> = {
+  get_overview(ws) {
+    const cur = weekStart();
+    const open = ws.activities.filter((a) => a.status !== "done");
+    return {
+      today: today(),
+      week: `${fmtShort(cur)} – ${fmtShort(addDays(cur, 6))}`,
+      projects: ws.projects.map((p) => {
+        const r = ws.rollups.get(p.id)!;
+        const f = r.forecast;
+        return {
+          code: p.code,
+          name: p.name,
+          health: HEALTH_LABEL[r.health],
+          progress: `${r.progress}%`,
+          activities_done: `${f.done}/${f.total}`,
+          speed: `${r1(f.speed)}h/week`,
+          efficiency: `${f.efficiency.toFixed(2)}x${f.efficiencySample ? "" : " (assumed, nothing finished yet)"}`,
+          work_left_h: r1(f.remainingHours),
+          predicted_finish: f.finishDate ? `${fmtShort(f.finishDate)} (${finishText(f.slipDays)})` : "unknown, no work logged",
+          planned_end: f.plannedEnd ? fmtShort(f.plannedEnd) : null,
+          hours_per_week_needed: f.neededSpeed !== null ? r1(f.neededSpeed) : null,
+        };
+      }),
+      this_week: open.filter((a) => a.start_week <= cur && a.end_week >= cur).map((a) => brief(ws, a)),
+      behind_or_blocked: open
+        .filter((a) => ["behind", "blocked", "at-risk"].includes(ws.metrics.get(a.id)!.health))
+        .map((a) => brief(ws, a)),
+      overdue: open.filter((a) => a.end_week < cur).map((a) => brief(ws, a)),
+      next_week: open.filter((a) => a.start_week === addWeeks(cur, 1)).map((a) => brief(ws, a)),
+    };
+  },
+
+  find_activities(ws, args) {
+    const cur = weekStart();
+    const q = String(args.query ?? "").toLowerCase().trim();
+    const proj = String(args.project ?? "").toLowerCase().trim();
+    const status = String(args.status ?? "");
+    const when = String(args.when ?? "any");
+    const list = ws.activities.filter((a) => {
+      if (q && !`${activityKey(a)} ${a.name} ${a.description}`.toLowerCase().includes(q)) return false;
+      if (proj && a.project_code.toLowerCase() !== proj && !a.project_name.toLowerCase().includes(proj)) return false;
+      if (status === "open" ? a.status === "done" : status && a.status !== status) return false;
+      if (when === "this_week" && !(a.start_week <= cur && a.end_week >= cur)) return false;
+      if (when === "next_week" && !(a.start_week <= addWeeks(cur, 1) && a.end_week >= addWeeks(cur, 1))) return false;
+      if (when === "past" && a.end_week >= cur) return false;
+      if (when === "future" && a.start_week <= cur) return false;
+      return true;
+    });
+    return { count: list.length, activities: list.slice(0, 25).map((a) => brief(ws, a)) };
+  },
+
+  async get_activity(ws, args) {
+    const a = resolve(ws, args.key);
+    const m = ws.metrics.get(a.id)!;
+    const key = (id: number) => {
+      const x = ws.activities.find((y) => y.id === id);
+      return x ? `${activityKey(x)} ${x.name} (${x.status})` : `#${id}`;
+    };
+    const resources = await listResources(a.id);
+    return {
+      ...brief(ws, a),
+      project: `${a.project_code} ${a.project_name}`,
+      description: a.description || undefined,
+      progress: `${a.status === "done" ? 100 : a.progress}%`,
+      variance_h: r1(m.variance),
+      projected_end: a.status === "done" ? `finished ${m.completedOn ? fmtShort(m.completedOn) : ""} (${finishText(m.finishDays)})` : m.projectedEnd ? fmtShort(m.projectedEnd) : null,
+      blocked_by: ws.dependencies.filter((d) => d.to_id === a.id).map((d) => key(d.from_id)),
+      blocks: ws.dependencies.filter((d) => d.from_id === a.id).map((d) => key(d.to_id)),
+      resources: resources.map((r) => ({ title: r.title, kind: r.kind })),
+      recent_log: ws.logs
+        .filter((l) => l.activity_id === a.id)
+        .slice(0, 6)
+        .map((l) => `${l.date} ${l.hours}h${l.completed ? " (finished)" : ""}${l.note ? `: ${l.note}` : ""}`),
+    };
+  },
+
+  get_work_log(ws, args) {
+    const days = Math.min(90, Math.max(1, Number(args.days) || 7));
+    const from = addDays(today(), -(days - 1));
+    const only = args.key ? resolve(ws, args.key).id : null;
+    const logs = ws.logs.filter((l) => l.date >= from && l.date <= today() && (only === null || l.activity_id === only));
+    const byDay: Record<string, number> = {};
+    const byActivity: Record<string, number> = {};
+    for (const l of logs) {
+      byDay[l.date] = r1((byDay[l.date] ?? 0) + l.hours);
+      const k = `${l.project_code}-${l.activity_seq} ${l.activity_name}`;
+      byActivity[k] = r1((byActivity[k] ?? 0) + l.hours);
+    }
+    return { from, to: today(), total_h: r1(logs.reduce((s, l) => s + l.hours, 0)), by_day: byDay, by_activity: byActivity, entries: logs.length };
+  },
+};
+
+/** What a write tool will do, in words, for the confirmation card. Throws if the arguments are unusable. */
+export async function describeAction(name: string, args: Json): Promise<string> {
+  const ws = await snapshotWorkspace();
+  const a = resolve(ws, args.key);
+  if (name === "log_work") {
+    const hours = Number(args.hours);
+    if (!(hours > 0 && hours <= 24)) throw new Error("Hours must be between 0 and 24.");
+    const date = typeof args.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.date) ? args.date : today();
+    return `Log ${hours}h on ${activityKey(a)} · ${a.name} for ${fmtShort(date)}${args.note ? ` ("${String(args.note).slice(0, 120)}")` : ""}${args.finished ? ", and mark it done" : ""}`;
+  }
+  if (name === "set_status") return `Set ${activityKey(a)} · ${a.name} to "${String(args.status)}"`;
+  throw new Error(`Unknown action ${name}`);
+}
+
+async function runTool(name: string, args: Json, ctx: ToolContext): Promise<unknown> {
+  const ws = await snapshotWorkspace();
+  if (name in READ_TOOLS) return READ_TOOLS[name](ws, args);
+  const a = resolve(ws, args.key);
+  switch (name) {
+    case "log_work": {
+      const hours = Number(args.hours);
+      if (!(hours > 0 && hours <= 24)) throw new Error("Hours must be between 0 and 24.");
+      const date = typeof args.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.date) ? args.date : today();
+      await addLog(a.id, date, hours, String(args.note ?? "").slice(0, 500), !!args.finished && a.status !== "done");
+      return { ok: true, logged: `${hours}h on ${activityKey(a)} for ${date}`, marked_done: !!args.finished };
+    }
+    case "set_status": {
+      const s = String(args.status) as ActivityStatus;
+      if (!["todo", "active", "blocked", "done"].includes(s)) throw new Error("Unknown status.");
+      await setActivityStatus(a.id, s, s === "done" ? 100 : undefined);
+      return { ok: true, status: s };
+    }
+    case "open_resource": {
+      const list = await listResources(a.id);
+      if (!list.length) return { ok: false, reason: `${activityKey(a)} has no resources attached.` };
+      const t = String(args.title ?? "").toLowerCase();
+      const r = (t && list.find((x) => x.title.toLowerCase().includes(t))) || list[0];
+      if (isLocal(r.kind)) await openLocal(r.url);
+      else await openExternal(r.url);
+      return { ok: true, opened: r.title };
+    }
+    case "show_activity":
+      ctx.navigate(`/activities/${a.id}`);
+      return { ok: true, showing: activityKey(a) };
+  }
+  throw new Error(`Unknown tool ${name}`);
+}
+
+// ---------- Conversation loop ----------
+
+function systemPrompt(): string {
+  const cur = weekStart();
+  return `You are the assistant inside Orbit, the user's personal weekly planner (projects -> activities with keys like AML-3, planned hours per week, and logged work).
+Today is ${today()} (week ${fmtShort(cur)} – ${fmtShort(addDays(cur, 6))}).
+
+- Use the tools for any fact about the user's plan; never guess keys, dates or hours.
+- Refer to activities by key and name, e.g. "AML-3 · numpy broadcasting".
+- Speed = hours logged per week. Efficiency = planned hours finished per hour worked (above 1 means faster than planned).
+- To record work or change status, call the tool directly; the app shows the user a confirmation, so don't ask "shall I?" first.
+- Be brief and practical: short paragraphs or bullet points, no tables.`;
+}
+
+export type Step =
+  | { kind: "tool"; name: string; label: string; ok: boolean; detail?: string }
+  | { kind: "vision"; label: string };
+
+const STEP_LABEL: Record<string, (a: Json) => string> = {
+  get_overview: () => "Read your plan",
+  find_activities: (a) => `Searched activities${a.query ? ` for "${a.query}"` : ""}`,
+  get_activity: (a) => `Looked up ${a.key}`,
+  get_work_log: (a) => `Read the work log (${a.days ?? 7} days)`,
+  log_work: (a) => `Logged ${a.hours}h on ${a.key}`,
+  set_status: (a) => `Set ${a.key} to ${a.status}`,
+  open_resource: (a) => `Opened a resource of ${a.key}`,
+  show_activity: (a) => `Opened ${a.key}`,
+};
+
+export interface TurnOptions {
+  model: string;
+  visionModel: string;
+  ctx: ToolContext;
+  confirm: (text: string) => Promise<boolean>;
+  onStep: (s: Step) => void;
+  signal: { cancelled: boolean };
+}
+
+/** Read an attached image with the vision model; its text goes to the chat model. */
+export async function readImage(base64: string, visionModel: string): Promise<string> {
+  const res = await llmChat({
+    model: visionModel,
+    keep_alive: 0, // free the GPU for the chat model straight away
+    options: { temperature: 0.1, num_ctx: 8192 },
+    messages: [
+      {
+        role: "user",
+        content:
+          "Transcribe everything useful in this image for a study/project planner: all text, lists, tasks, dates, deadlines, chapter or section names, hours. Keep the original structure as plain text. No commentary.",
+        images: [base64],
+      },
+    ],
+  });
+  return res.message.content.trim();
+}
+
+/** Runs one user turn to completion, appending to `history` (without the system prompt). */
+export async function runTurn(history: ChatMessage[], opts: TurnOptions): Promise<void> {
+  for (let i = 0; i < 8 && !opts.signal.cancelled; i++) {
+    const res = await llmChat({
+      model: opts.model,
+      think: false,
+      keep_alive: "15m",
+      options: { temperature: 0.3, num_ctx: 8192 },
+      tools: TOOLS,
+      messages: [{ role: "system", content: systemPrompt() }, ...history],
+    });
+    if (opts.signal.cancelled) return;
+    const msg: ChatMessage = { role: "assistant", content: stripThink(res.message.content ?? ""), tool_calls: res.message.tool_calls };
+    history.push(msg);
+    if (!msg.tool_calls?.length) return;
+
+    for (const call of msg.tool_calls) {
+      const name = call.function.name;
+      let args: Json = {};
+      try {
+        args = typeof call.function.arguments === "string" ? JSON.parse(call.function.arguments) : call.function.arguments ?? {};
+      } catch {
+        /* leave empty; the tool reports what's missing */
+      }
+      let result: unknown;
+      let ok = true;
+      try {
+        if (NEEDS_CONFIRM.has(name)) {
+          const text = await describeAction(name, args);
+          if (!(await opts.confirm(text))) {
+            result = { ok: false, reason: "The user declined this action." };
+            ok = false;
+            opts.onStep({ kind: "tool", name, label: `Declined: ${STEP_LABEL[name]?.(args) ?? name}`, ok });
+            history.push({ role: "tool", tool_name: name, content: JSON.stringify(result) });
+            continue;
+          }
+        }
+        result = await runTool(name, args, opts.ctx);
+      } catch (e) {
+        ok = false;
+        result = { error: e instanceof Error ? e.message : String(e) };
+      }
+      opts.onStep({ kind: "tool", name, label: STEP_LABEL[name]?.(args) ?? name, ok, detail: ok ? undefined : (result as { error: string }).error });
+      history.push({ role: "tool", tool_name: name, content: JSON.stringify(result) });
+    }
+  }
+}
+
+/** Some models still emit <think>…</think> even with thinking off. */
+const stripThink = (s: string) => s.replace(/<think>[\s\S]*?<\/think>/g, "").trim();

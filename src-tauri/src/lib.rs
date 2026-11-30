@@ -1,4 +1,5 @@
 mod files;
+mod llm;
 mod secrets;
 
 pub fn run() {
@@ -11,7 +12,9 @@ pub fn run() {
             secrets::get_secret,
             secrets::delete_secret,
             files::open_local_path,
-            files::reveal_local_path
+            files::reveal_local_path,
+            llm::llm_status,
+            llm::llm_chat
         ])
         .run(tauri::generate_context!())
         .expect("error while running Orbit");
