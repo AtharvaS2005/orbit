@@ -1,4 +1,4 @@
-import { Check, Cpu, ImagePlus, Loader2, RotateCcw, Send, Sparkles, Square, X } from "lucide-react";
+import { Check, Cpu, ImagePlus, Loader2, RotateCcw, Send, ShieldAlert, ShieldCheck, Sparkles, Square, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { activityKey } from "../db/types";
@@ -12,13 +12,14 @@ import {
   type LlmStatus,
   type Step,
 } from "../lib/assistant";
+import { cleanInput, LIMITS } from "../lib/guards";
 import { useWorkspace, type Workspace } from "../lib/workspace";
 
 type Item =
   | { id: number; kind: "user"; text: string; image?: string }
   | { id: number; kind: "assistant"; text: string }
   | { id: number; kind: "step"; step: Step }
-  | { id: number; kind: "confirm"; text: string; state: "pending" | "yes" | "no"; resolve?: (ok: boolean) => void }
+  | { id: number; kind: "confirm"; text: string; warnings: string[]; state: "pending" | "yes" | "no"; resolve?: (ok: boolean) => void }
   | { id: number; kind: "error"; text: string };
 
 /** Item without its id (distributes over the union). */
@@ -95,7 +96,7 @@ export function Assistant() {
   };
 
   const send = async (text: string) => {
-    const q = text.trim();
+    const q = cleanInput(text);
     if ((!q && !image) || busy || !model) return;
     const img = image;
     setInput("");
@@ -120,10 +121,10 @@ export function Assistant() {
         ctx: { navigate },
         signal: signal.current,
         onStep: (step) => add({ kind: "step", step }),
-        confirm: (t) =>
+        confirm: (t, warnings) =>
           new Promise<boolean>((resolve) => {
             setBusy("Waiting for your OK…");
-            add({ kind: "confirm", text: t, state: "pending", resolve });
+            add({ kind: "confirm", text: t, warnings, state: "pending", resolve });
           }).finally(() => setBusy(`Thinking with ${model}…`)),
       });
       if (signal.current.cancelled) return;
@@ -259,8 +260,12 @@ export function Assistant() {
               );
             if (it.kind === "step")
               return (
-                <div key={it.id} className={`asst-step${it.step.kind === "tool" && !it.step.ok ? " is-bad" : ""}`} title={it.step.kind === "tool" ? it.step.detail : undefined}>
-                  {it.step.kind === "tool" && !it.step.ok ? <X size={12} /> : <Check size={12} />}
+                <div
+                  key={it.id}
+                  className={`asst-step${it.step.kind === "guard" ? " is-guard" : it.step.kind === "tool" && !it.step.ok ? " is-bad" : ""}`}
+                  title={it.step.kind === "tool" ? it.step.detail : undefined}
+                >
+                  {it.step.kind === "guard" ? <ShieldAlert size={12} /> : it.step.kind === "tool" && !it.step.ok ? <X size={12} /> : <Check size={12} />}
                   {it.step.label}
                   {it.step.kind === "tool" && it.step.detail ? <span className="faint"> · {it.step.detail}</span> : null}
                 </div>
@@ -268,7 +273,17 @@ export function Assistant() {
             if (it.kind === "confirm")
               return (
                 <div key={it.id} className={`asst-confirm is-${it.state}`}>
+                  <div className="asst-confirm-label">
+                    <ShieldCheck size={13} /> Needs your OK
+                  </div>
                   <div className="asst-confirm-text">{it.text}</div>
+                  {it.warnings.length > 0 && (
+                    <ul className="asst-confirm-warn">
+                      {it.warnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  )}
                   {it.state === "pending" ? (
                     <div className="asst-confirm-actions">
                       <button className="btn primary sm" onClick={() => decide(it.id, true)}>
@@ -326,6 +341,7 @@ export function Assistant() {
               ref={field}
               rows={1}
               value={input}
+              maxLength={LIMITS.maxInput}
               placeholder={model ? "Ask, or say “log 2h on AML-3, finished”" : "Waiting for a local model…"}
               onChange={(e) => setInput(e.target.value)}
               onPaste={(e) => {

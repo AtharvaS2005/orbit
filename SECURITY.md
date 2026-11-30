@@ -44,8 +44,21 @@ the GitHub API, and only after you connect a token. The assistant uses Ollama on
   (`src-tauri/src/llm.rs`) to Ollama at the fixed address `127.0.0.1:11434`, with redirects
   and proxies off and only the chat fields forwarded, so the webview can't use it to reach
   another host or Ollama's model-management endpoints. Your data never leaves the PC.
-  Anything the assistant would change (logging work, changing a status) needs your OK in a
-  confirmation card first.
+  Guard rails (`src/lib/guards.ts`, `src/lib/assistant.ts`), because a small local model can
+  misread a request or follow text hidden in your data:
+  - Every change (logging work, changing a status) is shown in a confirmation card and only
+    runs after you click Confirm. The card shows exactly what will run, plus warnings (wrong
+    day, an activity you didn't mention, "finished" when you didn't say so, duplicates).
+  - A change is refused outright unless your own latest message asks for one, so instructions
+    inside a description, resource title, commit message or screenshot can't trigger it.
+  - Text from your data that reads like orders to an AI is labelled before the model sees it,
+    and image text is wrapped as data.
+  - Hard limits: 16h per entry and 24h per day, no future dates or dates over a year back,
+    3 changes and 2 opened resources per message, 6 model steps per message, no repeated calls.
+  - If a reply claims or promises a change that didn't happen, the chat says nothing changed.
+  - The assistant can't delete anything or edit projects, activities or plans, and it only
+    opens resources you attached, through the same checks as the Open button.
+  - Old messages are trimmed to fit the model's context, so the rules are never cut off.
 - **Release builds** have no developer tools and no console window, and the frontend is
   bundled (no remote code is loaded).
 

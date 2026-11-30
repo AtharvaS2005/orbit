@@ -602,3 +602,10 @@ table.props td:first-child { color: var(--text-dim); width: 45%; }
 .asst-send { color: var(--accent); }
 .asst-send:disabled, .asst-row .icon-btn:disabled { opacity: .4; cursor: default; }
 .asst-panel .icon-btn { width: 32px; height: 32px; margin-left: 0; flex: none; }
+
+.asst-step.is-guard { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); font-family: inherit; font-size: 12px; }
+.asst-confirm-label { display: flex; align-items: center; gap: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; color: var(--accent-2); margin-bottom: 6px; }
+.asst-confirm.is-yes .asst-confirm-label { color: var(--ok); }
+.asst-confirm.is-no .asst-confirm-label { color: var(--text-faint); }
+.asst-confirm-warn { margin: 8px 0 0; padding: 8px 10px 8px 26px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 9%, transparent); color: var(--warn); font-size: 12.5px; }
+.asst-confirm-warn li { margin: 2px 0; }
