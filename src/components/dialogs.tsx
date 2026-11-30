@@ -374,14 +374,18 @@ function LogDialog({ activityId, onClose, toast }: { activityId?: number; onClos
   const [date, setDate] = useState(today());
   const [hours, setHours] = useState(1);
   const [note, setNote] = useState("");
+  const [finished, setFinished] = useState(false);
   const [err, setErr] = useState("");
   const chosen = aid || open[0]?.id || 0;
+  const current = acts?.find((a) => a.id === chosen);
+  const alreadyDone = current?.status === "done";
 
   const save = async () => {
     if (!chosen) return setErr("Pick an activity.");
     if (!(hours > 0)) return setErr("Hours must be greater than 0.");
-    await addLog(chosen, date, hours, note.trim());
-    toast(`Logged ${hours}h`);
+    const completes = finished && !alreadyDone;
+    await addLog(chosen, date, hours, note.trim(), completes);
+    toast(completes ? `Logged ${hours}h · ${current ? activityKey(current) : "activity"} marked done` : `Logged ${hours}h`);
     onClose();
   };
 
@@ -440,6 +444,24 @@ function LogDialog({ activityId, onClose, toast }: { activityId?: number; onClos
           <label>What did you do?</label>
           <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
+        {alreadyDone ? (
+          <div className="log-done is-on">
+            <span className="log-done-box">✓</span>
+            <span>
+              <b>Already done</b>
+              <span className="faint">These hours are added to the finished activity.</span>
+            </span>
+          </div>
+        ) : (
+          <label className={`log-done${finished ? " is-on" : ""}`}>
+            <input type="checkbox" checked={finished} onChange={(e) => setFinished(e.target.checked)} />
+            <span className="log-done-box">{finished ? "✓" : ""}</span>
+            <span>
+              <b>This finishes the activity</b>
+              <span className="faint">Marks it done (100%). Leave unticked if there's more to do.</span>
+            </span>
+          </label>
+        )}
         <div className="faint" style={{ fontSize: 13.5 }}>
           <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to save
         </div>

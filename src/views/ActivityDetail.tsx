@@ -7,7 +7,7 @@ import { Dot, Empty, HealthPill, Kpi, ProgressBar, StatusPill } from "../compone
 import { addDependency, deleteLog, listCommits, removeDependency, setActivityStatus } from "../db/repo";
 import { activityKey } from "../db/types";
 import { fmtShort, fmtSpan, weekStart, weeksBetween } from "../lib/dates";
-import { HEALTH_COLOR, fmtHours, fmtPct, fmtSigned } from "../lib/metrics";
+import { HEALTH_COLOR, finishText, fmtHours, fmtPct, fmtSigned } from "../lib/metrics";
 import { openExternal, safeWebUrl } from "../lib/links";
 import { useData } from "../lib/useData";
 import { useWorkspace } from "../lib/workspace";
@@ -97,14 +97,37 @@ export default function ActivityDetail() {
           sub={<ProgressBar value={a.status === "done" ? 100 : a.progress} color={HEALTH_COLOR[m.health]} />}
         />
         <Kpi label="This week" value={`${fmtHours(m.actualThisWeek)} / ${fmtHours(m.plannedThisWeek)}`} sub="logged / planned" />
-        <Kpi label="To date" value={fmtHours(m.actualToDate)} sub={`planned ${fmtHours(m.plannedToDate)} · pace ${fmtPct(m.pace)}`} />
-        <Kpi label="Variance" value={fmtSigned(m.variance)} tone={m.variance < -1 ? "var(--bad)" : undefined} sub={`plan total ${fmtHours(m.plannedTotal)}`} />
-        <Kpi
-          label="Projected end"
-          value={m.projectedEnd ? fmtShort(m.projectedEnd) : "—"}
-          tone={m.slipWeeks > 0 ? "var(--bad)" : undefined}
-          sub={m.slipWeeks > 0 ? `${m.slipWeeks} wk late vs plan` : m.projectedEnd ? "on plan" : "needs logged hours"}
-        />
+        {a.status === "done" ? (
+          <>
+            <Kpi label="Total time" value={fmtHours(m.actualToDate)} sub={`planned ${fmtHours(m.plannedTotal)} · used ${fmtPct(m.pace)} of plan`} />
+            <Kpi
+              label="vs budget"
+              value={fmtSigned(m.variance)}
+              tone={m.variance > 1 ? "var(--warn)" : "var(--ok)"}
+              sub={m.variance > 0.05 ? "over the planned hours" : m.variance < -0.05 ? "under the planned hours" : "exactly on budget"}
+            />
+          </>
+        ) : (
+          <>
+            <Kpi label="To date" value={fmtHours(m.actualToDate)} sub={`planned ${fmtHours(m.plannedToDate)} · pace ${fmtPct(m.pace)}`} />
+            <Kpi label="Variance" value={fmtSigned(m.variance)} tone={m.variance < -1 ? "var(--bad)" : undefined} sub={`plan total ${fmtHours(m.plannedTotal)}`} />
+          </>
+        )}
+        {a.status === "done" ? (
+          <Kpi
+            label="Finished"
+            value={m.completedOn ? fmtShort(m.completedOn) : "Done"}
+            tone={m.finishDays !== null && m.finishDays > 0 ? "var(--bad)" : "var(--ok)"}
+            sub={finishText(m.finishDays)}
+          />
+        ) : (
+          <Kpi
+            label="Projected end"
+            value={m.projectedEnd ? fmtShort(m.projectedEnd) : "—"}
+            tone={m.slipWeeks > 0 ? "var(--bad)" : undefined}
+            sub={m.slipWeeks > 0 ? `${m.slipWeeks} wk late vs plan` : m.projectedEnd ? "on plan" : "needs logged hours"}
+          />
+        )}
       </div>
 
       <div className="grid halves" style={{ marginBottom: 18 }}>
@@ -165,7 +188,10 @@ export default function ActivityDetail() {
                     <td className="num mono" style={{ width: 60 }}>
                       {l.hours}h
                     </td>
-                    <td className="dim">{l.note}</td>
+                    <td className="dim">
+                      {l.completed ? <span className="done-tag">✓ Finished</span> : null}
+                      {l.note}
+                    </td>
                     <td style={{ width: 40 }}>
                       <button className="btn ghost sm" title="Delete entry" onClick={() => deleteLog(l.id)}>
                         ✕

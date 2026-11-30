@@ -106,4 +106,11 @@ CREATE TABLE resources (
 CREATE INDEX idx_resources_activity ON resources(activity_id);
 `,
   },
+  {
+    version: 3,
+    name: "work log completion flag",
+    sql: `
+ALTER TABLE work_logs ADD COLUMN completed INTEGER NOT NULL DEFAULT 0;
+`,
+  },
 ];

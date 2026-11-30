@@ -48,6 +48,8 @@ export interface WorkLog {
   date: string;
   hours: number;
   note: string;
+  /** 1 if this session finished the activity. */
+  completed: number;
   created_at: string;
 }
 

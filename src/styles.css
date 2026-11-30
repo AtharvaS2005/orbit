@@ -502,3 +502,37 @@ table.props td:first-child { color: var(--text-dim); width: 45%; }
   font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em;
   color: #1a1204; background: var(--accent-2); padding: 2px 8px; border-radius: 99px; box-shadow: 0 0 14px color-mix(in srgb, var(--accent-2) 60%, transparent);
 }
+
+/* ---------- Log work: "this finishes the activity" ---------- */
+.log-done { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-strong); cursor: pointer; transition: border-color .15s, background .15s; }
+.log-done:hover { border-color: color-mix(in srgb, var(--ok) 50%, var(--border-strong)); }
+.log-done input { position: absolute; opacity: 0; pointer-events: none; }
+.log-done-box { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #04140b; margin-top: 1px; }
+.log-done > span:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+.log-done > span:last-child b { font-weight: 600; }
+.log-done.is-on { border-color: color-mix(in srgb, var(--ok) 60%, transparent); background: color-mix(in srgb, var(--ok) 9%, transparent); }
+.log-done.is-on .log-done-box { background: var(--ok); border-color: var(--ok); }
+.log-done:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.done-tag { display: inline-block; margin-right: 8px; font-size: 11.5px; font-weight: 600; color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); padding: 1px 8px; border-radius: 99px; white-space: nowrap; }
+
+/* ---------- Project forecast ---------- */
+.forecast { margin-bottom: 18px; }
+.fc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 900px) { .fc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fc-cell { position: relative; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--text) 2.5%, transparent); border: 1px solid var(--border); min-width: 0; }
+.fc-cell .label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--text-faint); }
+.fc-cell .sub { font-size: 12.5px; color: var(--text-dim); margin-top: 4px; }
+.fc-value { font-size: 26px; font-weight: 600; margin-top: 6px; line-height: 1.1; }
+.fc-value small { font-size: 13px; color: var(--text-faint); font-weight: 400; margin-left: 2px; }
+.fc-spark { display: flex; align-items: flex-end; gap: 4px; height: 30px; margin-top: 10px; }
+.fc-spark span { flex: 1; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, var(--pc) 75%, transparent); min-height: 2px; }
+.fc-spark span:last-child { background: var(--pc); box-shadow: 0 0 8px var(--pc); }
+.fc-finish.is-ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 7%, transparent); }
+.fc-finish.is-ok .fc-value { color: var(--ok); }
+.fc-finish.is-late { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 7%, transparent); }
+.fc-finish.is-late .fc-value { color: var(--bad); }
+.fc-note { margin-top: 14px; font-size: 13.5px; color: var(--text-dim); padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--ok); background: color-mix(in srgb, var(--ok) 6%, transparent); }
+.fc-note.is-late { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 7%, transparent); }
+.fc-note b { color: var(--text); font-weight: 600; }
+.gh-eta { font-size: 11px; color: var(--ok); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gh-eta.is-late { color: var(--bad); }

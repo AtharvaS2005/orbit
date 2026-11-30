@@ -93,7 +93,10 @@ export default function WorkLog() {
                       </Link>
                     </td>
                     <td className="num mono">{l.hours}</td>
-                    <td className="dim">{l.note}</td>
+                    <td className="dim">
+                      {l.completed ? <span className="done-tag">✓ Finished</span> : null}
+                      {l.note}
+                    </td>
                     <td>
                       <button className="btn ghost sm" title="Delete entry" onClick={() => deleteLog(l.id)}>
                         ✕

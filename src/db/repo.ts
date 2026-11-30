@@ -202,22 +202,36 @@ export async function listLogs(opts: { projectId?: number; activityId?: number; 
   return (await db()).select<WorkLogRow>(sql, params);
 }
 
-export async function addLog(activityId: number, date: string, hours: number, note: string): Promise<void> {
+/**
+ * Record a work session. `completes` marks this as the session that finished the
+ * activity: it becomes done (100%). Otherwise a not-started activity moves to active.
+ */
+export async function addLog(activityId: number, date: string, hours: number, note: string, completes = false): Promise<void> {
   await write(async () => {
     const d = await db();
-    await d.execute("INSERT INTO work_logs (activity_id, date, hours, note) VALUES (?, ?, ?, ?)", [
+    await d.execute("INSERT INTO work_logs (activity_id, date, hours, note, completed) VALUES (?, ?, ?, ?, ?)", [
       activityId,
       date,
       hours,
       note,
+      completes ? 1 : 0,
     ]);
-    // Logging work on a not-started activity moves it to active.
-    await d.execute("UPDATE activities SET status = 'active' WHERE id = ? AND status = 'todo'", [activityId]);
+    if (completes) await d.execute("UPDATE activities SET status = 'done', progress = 100 WHERE id = ?", [activityId]);
+    else await d.execute("UPDATE activities SET status = 'active' WHERE id = ? AND status = 'todo'", [activityId]);
   });
 }
 
+/** Delete a log entry. Deleting the session that finished an activity reopens it. */
 export async function deleteLog(id: number): Promise<void> {
-  await write(async () => (await db()).execute("DELETE FROM work_logs WHERE id = ?", [id]));
+  await write(async () => {
+    const d = await db();
+    const [row] = await d.select<{ activity_id: number; completed: number }>("SELECT activity_id, completed FROM work_logs WHERE id = ?", [id]);
+    await d.execute("DELETE FROM work_logs WHERE id = ?", [id]);
+    if (row?.completed) {
+      const [still] = await d.select<{ n: number }>("SELECT COUNT(*) AS n FROM work_logs WHERE activity_id = ? AND completed = 1", [row.activity_id]);
+      if (!still?.n) await d.execute("UPDATE activities SET status = 'active' WHERE id = ? AND status = 'done'", [row.activity_id]);
+    }
+  });
 }
 
 // ---------- Dependencies ----------

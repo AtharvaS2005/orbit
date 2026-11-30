@@ -20,7 +20,7 @@ import { Dot, HealthPill, ProgressBar, StatusPill } from "../components/ui";
 import { listRepos, listResources } from "../db/repo";
 import { activityKey, type ActivityRow, type Project, type Repo } from "../db/types";
 import { addDays, diffDays, fmtShort, fmtSpan, isoWeekNumber, today, weekStart, weeksBetween } from "../lib/dates";
-import { HEALTH_COLOR, HEALTH_LABEL, fmtHours, fmtPct, fmtSigned, type ActivityMetrics, type Health, type ProjectRollup } from "../lib/metrics";
+import { HEALTH_COLOR, HEALTH_LABEL, finishText, fmtHours, fmtSigned, type ActivityMetrics, type Health, type ProjectRollup } from "../lib/metrics";
 import { useData } from "../lib/useData";
 import { useWorkspace, type Workspace } from "../lib/workspace";
 
@@ -61,7 +61,11 @@ function ProjectNode({ data, selected }: NodeProps<Node<ProjectData>>) {
           {p.name}
         </div>
         <div className="gh-stats mono">
-          {count} act · {fmtHours(logged)}/{fmtHours(planned)} · pace {fmtPct(r.pace)}
+          {count} act · {fmtHours(logged)}/{fmtHours(planned)} · {fmtHours(r.forecast.speed)}/wk
+        </div>
+        <div className={`gh-eta mono${r.forecast.slipDays !== null && r.forecast.slipDays > 0 ? " is-late" : ""}`}>
+          {r.forecast.done === count && count > 0 ? "finished" : "ETA"} {r.forecast.finishDate ? fmtShort(r.forecast.finishDate) : "— (log work)"}
+          {r.forecast.slipDays ? ` · ${finishText(r.forecast.slipDays)}` : ""}
         </div>
       </div>
     </div>
@@ -500,7 +504,9 @@ function Inspector({
             ["This week", `${fmtHours(m.actualThisWeek)} / ${fmtHours(m.plannedThisWeek)}`],
             ["To date", `${fmtHours(m.actualToDate)} / ${fmtHours(m.plannedToDate)}`],
             ["Variance", fmtSigned(m.variance)],
-            ["Projected end", m.projectedEnd ? `${fmtShort(m.projectedEnd)}${m.slipWeeks > 0 ? ` (+${m.slipWeeks}w)` : ""}` : "—"],
+            a.status === "done"
+              ? ["Finished", `${m.completedOn ? fmtShort(m.completedOn) : "Done"} · ${finishText(m.finishDays)}`]
+              : ["Projected end", m.projectedEnd ? `${fmtShort(m.projectedEnd)}${m.slipWeeks > 0 ? ` (+${m.slipWeeks}w)` : ""}` : "—"],
           ]}
         />
         <div className="insp-type" style={{ marginTop: 14 }}>
@@ -683,10 +689,16 @@ function ActivityHoverCard({
           </b>
         </div>
         <div>
-          <span>Projected end</span>
-          <b className="mono" style={{ color: m.slipWeeks > 0 ? "var(--bad)" : undefined }}>
-            {m.projectedEnd ? `${fmtShort(m.projectedEnd)}${m.slipWeeks > 0 ? ` +${m.slipWeeks}w` : ""}` : "—"}
-          </b>
+          <span>{a.status === "done" ? "Finished" : "Projected end"}</span>
+          {a.status === "done" ? (
+            <b className="mono" style={{ color: m.finishDays !== null && m.finishDays > 0 ? "var(--bad)" : "var(--ok)" }}>
+              {m.completedOn ? fmtShort(m.completedOn) : "Done"}
+            </b>
+          ) : (
+            <b className="mono" style={{ color: m.slipWeeks > 0 ? "var(--bad)" : undefined }}>
+              {m.projectedEnd ? `${fmtShort(m.projectedEnd)}${m.slipWeeks > 0 ? ` +${m.slipWeeks}w` : ""}` : "—"}
+            </b>
+          )}
         </div>
       </div>
 

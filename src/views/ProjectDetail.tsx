@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AllocationGrid } from "../components/AllocationGrid";
 import { useDialogs } from "../components/dialogs";
+import { ForecastPanel } from "../components/Forecast";
 import { Dot, Empty, HealthPill, Kpi, ProgressBar, StatusPill } from "../components/ui";
 import { activityKey } from "../db/types";
 import { fmtShort, fmtSpan } from "../lib/dates";
@@ -68,6 +69,8 @@ export default function ProjectDetail() {
           sub={`started ${fmtShort(p.start_date)}`}
         />
       </div>
+
+      <ForecastPanel f={r.forecast} color={p.color} />
 
       <div className="tabs">
         {(
